@@ -70,3 +70,8 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 
 ### D-14 · 2026-12-16 · Active
 **Docs are the project's memory across sessions and surfaces.** Rules in [README.md](README.md): discussions in `discussions/`, decisions here, concepts in `learn/`, the full system in `architecture.md`. The repo is public: never name the employer or any real organization (a hackathon origin may be mentioned).
+
+### D-15 · 2026-12-16 · Active
+**Add a minimal version in `mini/`: standard library only, personal access token, slash commands, optional AI.**
+*Why:* a version that runs anywhere Python 3.11 runs (no package installs, works behind a proxy with a CA bundle), small enough to read in one sitting and to rebuild from. The full app stays the reference design.
+*Trade-offs:* the token expires after ~12 h; no UI, no natural-language rule changes; wording in `mini/text.toml` (TOML, not Jinja) to avoid a dependency.

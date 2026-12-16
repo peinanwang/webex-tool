@@ -45,6 +45,7 @@ I'm new to FastAPI, MCP, webhooks, LLM tool calling, React, and SSE (comfortable
 - `templates/` — Jinja2 files for every response (`notify/`, `chat/`, `summary/`) and every LLM prompt (`prompts/`), plus `samples.yaml` and a README for non-technical editors.
 - `ui/` — React + Vite + TypeScript + Tailwind. Tabs: Assistant, Triage, Rules, Summaries, Templates.
 - `scripts/` — `login.py`, `seed_rules.py`, `reset_demo.py`, `setup_assistant_space.py`, `run_eod.py`, `eval_triage.py`, `eval_assistant.py`.
+- `mini/` — a separate, standard-library-only minimal version (polling + rules + focus alerts + slash commands; wording in `mini/text.toml`). Keep it small and dependency-free; see `mini/README.md`.
 - `data/focus.db` (SQLite, WAL mode). `docs/` — plan, phases, design notes. `docs/archive/v1/` — superseded v1 phases.
 
 ## Stack

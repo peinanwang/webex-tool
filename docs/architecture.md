@@ -182,6 +182,10 @@ Environment-specific parts are isolated so moving the system only touches these 
 
 **Rebuild order** (each step testable on its own; see [PLAN.md](PLAN.md) phases): DB + config → OAuth login + Webex client → polling + pipeline + rules → templates + notifier + assistant space → tool registry (+ MCP) → agent + slash commands → summaries + scheduler + outbox → UI (triage, rules) → UI (chat, summaries, SSE) → AI triage → template editor.
 
-## 13. Where it could go next
+## 13. Minimal version (`mini/`)
+
+A standard-library-only version of the core loop (~600 lines, no `pip install`): polling → rules → @mention → optional AI triage → focus-mode alerts (assistant-space post + desktop notification) → slash commands and summaries in the assistant space. Personal access token instead of OAuth; wording and prompts in `mini/text.toml` instead of Jinja templates; no UI, tool-calling agent, MCP, or email. It's the smallest working slice of this design and a starting point for rebuilding the rest in the order above. Setup and a file-by-file map to the full app: [mini/README.md](../mini/README.md).
+
+## 14. Where it could go next
 
 A per-user desktop app (local encrypted storage, Webex SDK WebSocket instead of polling, one org-wide integration) is the proposed production direction — not built. See decision D-12 and [discussions/2026-12-16-production-direction.md](discussions/2026-12-16-production-direction.md).
