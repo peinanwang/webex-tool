@@ -62,7 +62,8 @@ How to write:
 
 This is a **public repository**: a personal proof-of-concept of an AI add-on for Webex, built and tested on free personal Webex accounts.
 
-- Never name an employer, client, or any real organization, and never include real people's names, emails, or internal hostnames.
+- **Hard rule: never name the employer** (or any client or real organization) — not in files, code comments, commit messages, or branch names — and never include real people's names, emails, or internal hostnames. Before committing, check: `git grep -niI "<name>"` and the commit message.
+- Saying the project started at a hackathon is fine.
 - Don't describe where or by whom the project might be used or deployed. Write about deployment in generic terms ("a restricted corporate network", "an enterprise with ~100k users", "an OpenAI-compatible LLM gateway").
 - Screenshots and data from real workspaces never go into the repo.
 - If the user pastes material that contains such details, summarize it in neutral terms before writing it down.

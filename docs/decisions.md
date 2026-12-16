@@ -69,4 +69,4 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 **LLM data-handling concerns are parked for now.** Assume an approved LLM gateway exists; revisit later.
 
 ### D-14 · 2026-12-16 · Active
-**Docs are the project's memory across sessions and surfaces.** Rules in [README.md](README.md): discussions in `discussions/`, decisions here, concepts in `learn/`, the full system in `architecture.md`. The repo is public and stays neutral (no organization names, no deployment plans).
+**Docs are the project's memory across sessions and surfaces.** Rules in [README.md](README.md): discussions in `discussions/`, decisions here, concepts in `learn/`, the full system in `architecture.md`. The repo is public: never name the employer or any real organization (a hackathon origin may be mentioned).
