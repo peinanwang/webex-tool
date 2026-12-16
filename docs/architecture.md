@@ -1,6 +1,32 @@
-# Architecture (v2)
+# Architecture
 
-Two processes share one SQLite database. They never talk to each other directly.
+Everything needed to understand this system — or rebuild it from scratch in another codebase — in one file. For the reasons behind each choice see [decisions.md](decisions.md); for the step-by-step build order see [PLAN.md](PLAN.md).
+
+## 1. What it does
+
+Keeps Webex quiet while the user (**A**) focuses. Every incoming message is triaged:
+
+- **High** — notify A now (only while focus mode is on).
+- **Regular** — held quietly for a summary.
+- **Self** — A's own messages outside the assistant space; stored for context only.
+
+A controls everything by chatting with an **AI assistant**, in a private Webex space (the "Webex Assistant" space) or in a local **web UI** — the same conversation in both places. Summaries are made on demand, when focus is turned off, and at end of day (mock-emailed to an outbox folder).
+
+## 2. Constraints that shaped the design
+
+| Constraint | Consequence |
+|---|---|
+| Must work on a **restricted corporate network**: no inbound connections, no tunnels, bots may be blocked, HTTPS proxy with TLS inspection | **Polling** by default (outbound only). No bot: all Webex calls use A's own OAuth **integration** login. Proxy + CA bundle via `.env` |
+| An integration acts **as A**, and Webex never notifies you about your own messages | Alerts = a post in the assistant space (the record) **plus a desktop notification** (the real alert) |
+| Every post we make as A shows up when we poll | Record each posted id in `app_posts` and skip it, or we'd reply to ourselves forever |
+| Webex API can't mute, block, or suppress notifications | A mutes spaces / uses DND in the Webex client; we only decide what to *alert* about |
+| Webhook payloads contain only ids | Always `GET /v1/messages/{id}` for the text |
+| Non-technical teammates edit wording | **All** user-facing text and LLM prompts live in `templates/` |
+| The LLM may be a weaker model behind an OpenAI-compatible gateway | Chat Completions + `tools` only; structured output by forced tool call; slash commands work with no LLM |
+
+## 3. Processes
+
+Two processes share one SQLite database (WAL mode). They never talk to each other directly.
 
 ```mermaid
 flowchart LR
@@ -9,7 +35,7 @@ flowchart LR
     subgraph L["listener/ — always-on app (FastAPI)"]
         direction TB
         P["Poller (or webhook)"] --> PM["process_message"]
-        PM --> T["Triage<br/>rules → AI (opt.) → defaults"]
+        PM --> T["Triage<br/>rules → @mention → AI (opt.) → regular"]
         PM --> AG["Agent<br/>LLM + tools"]
         T --> N["Notifier<br/>(only if focus on + high)"]
         SC["Scheduler<br/>23:59 summary"]
@@ -17,8 +43,8 @@ flowchart LR
     end
     TOOLS["shared/tools.py<br/>one tool registry"]
     TPL["templates/<br/>all wording + prompts"]
-    DB[("SQLite<br/>messages · rules · focus_sessions<br/>summaries · chat_messages · kv")]
-    LLM["OpenAI API<br/>(company gateway later)"]
+    DB[("SQLite<br/>messages · rules · focus_sessions<br/>summaries · chat_messages · kv · app_posts")]
+    LLM["LLM<br/>(OpenAI API or any compatible gateway)"]
     DESK["Desktop notification<br/>(macOS; Windows supported)"]
     MAIL["Email outbox<br/>data/outbox/*.eml (mock)"]
     UI["Web UI (ui/)<br/>Assistant · Triage · Rules<br/>Summaries · Templates"]
@@ -40,46 +66,122 @@ flowchart LR
     N & AG & SC -. render .-> TPL
 ```
 
-## Pieces
+1. **`listener/`** — the always-on FastAPI app. Start with `python -m listener` → http://localhost:8000 (binds to localhost only: no login, private data). It finds new messages, runs the pipeline, the agent, the scheduler, the JSON API, Server-Sent Events, and serves the built UI (`ui/dist`).
+2. **`mcp_server/`** — an MCP server over stdio so Claude Code / Copilot can call the same tools (a dev and test bench). Never `print()` there: stdout is the MCP channel.
+
+## 4. Code map
 
 | Piece | Code | Job |
 |---|---|---|
-| Poller / webhook | `listener/poller.py`, `listener/webhook.py` | Find new messages. Polling is the default (company network), webhook is for home. Both call `process_message` |
-| Pipeline | `listener/pipeline.py` | For each message: skip our own posts. A's messages in the Webex Assistant space go to the agent. A's messages elsewhere are stored as `self`. Everything else is triaged, stored, and maybe notified |
-| Triage | `shared/rules.py` (pure), `shared/triage_ai.py` (Phase 10) | Decide `high` or `regular` and record `reason` + `decided_by` |
-| Focus mode | `shared/focus.py` | On/off flag and focus sessions. Turning it off triggers a session summary |
-| Notifier | `shared/notifier.py`, `shared/desktop_notify.py` | `NOTIFY_CHANNELS`: `assistant_space` (integration post), `desktop` (osascript on macOS, win11toast on Windows) |
-| Agent | `shared/agent.py`, `shared/llm.py` | Chat loop with tool calling. `llm.py` is the only file that talks to OpenAI |
-| Tools | `shared/tools.py` | The single list of things the AI and the UI can do; see [ai-tools.md](ai-tools.md) |
-| Summaries | `shared/summary.py`, `shared/emailer.py`, `listener/scheduler.py` | On demand, at focus-off, and at 23:59 (written to the email outbox) |
-| Templates | `shared/templates.py` + `templates/` | Render every response; non-technical teammates edit the files |
-| UI API | `listener/api.py`, `listener/events.py` | JSON endpoints and Server-Sent Events for `ui/` |
-| MCP server | `mcp_server/server.py` | Exposes `shared/tools.py` to Claude Code / Copilot over stdio |
+| Entry point | `listener/main.py`, `listener/__main__.py` | Start-up: login check, find the assistant space, start poller/webhook, scheduler, API |
+| Poller | `listener/poller.py` | `GET /v1/rooms?sortBy=lastactivity`, then `GET /v1/messages?roomId=` for rooms active since their cursor. Per-room cursor in `kv`, dedupe by id, first run starts at "now" (no history backfill). Honors `Retry-After` on HTTP 429 |
+| Webhook (home only) | `listener/webhook.py` | Verifies `X-Spark-Signature` (HMAC-SHA1 with the webhook secret); re-registers on start because free ngrok URLs change |
+| Pipeline | `listener/pipeline.py` → `process_message()` | The one path every message takes (see §5) |
+| Assistant bridge | `listener/assistant.py` | A's message in the assistant space → agent reply (in a background thread) → posted back |
+| Triage rules | `shared/rules.py` | Pure functions, unit-tested: which rules match, precedence |
+| AI triage | `shared/triage_ai.py` | For messages no rule matched; prompt `templates/prompts/triage.md`; returns `None` on LLM failure so triage never blocks |
+| Focus mode | `shared/focus.py` | On/off flag in `kv`, `focus_sessions` rows; turning off triggers a session summary |
+| Notifier | `shared/notifier.py`, `shared/desktop_notify.py` | `NOTIFY_CHANNELS`: `assistant_space` (post as A) and `desktop` (`osascript` on macOS — text passed as arguments, never pasted into the script; `win11toast` on Windows) |
+| Agent | `shared/agent.py` | Slash commands first (no LLM), else the tool-calling loop. History from `chat_messages` |
+| LLM adapter | `shared/llm.py` | The only file importing `openai`. `chat()` (with tools, no parallel tool calls) and `extract()` (structured output via a forced tool call) |
+| Tools | `shared/tools.py` | The single registry (see §7) |
+| Summaries | `shared/summary.py` | LLM writes JSON (`templates/prompts/summarize.md`), `templates/summary/summary.md` renders it |
+| Email | `shared/emailer.py` | `send()` → outbox backend: `.eml` + `.html` in `data/outbox/` |
+| Scheduler | `listener/scheduler.py` | APScheduler: end-of-day summary at `EOD_TIME`; `catch_up()` at start for missed days (max 3) |
+| Assistant space | `shared/assistant_space.py` | Find the space by `ASSISTANT_SPACE_TITLE`; post with the header template; record ids in `app_posts` |
+| Webex client | `shared/webex_client.py` | httpx wrapper: auth header, auto refresh of OAuth tokens, 429 handling, `post_lock` |
+| Templates | `shared/templates.py` | Sandboxed Jinja2; reads `TEMPLATES_DIR` on each render (edits apply without restart) |
+| UI API | `listener/api.py` | JSON endpoints under `/api` (status, focus, messages, feedback, rules + preview, focus profile, chat, summaries, templates) |
+| Live updates | `shared/events.py`, `listener/events.py` | In-process event bus → `GET /api/events` as Server-Sent Events |
+| DB | `shared/db.py` | Schema, migrations (keep `kv`!), all queries; one short-lived connection per call |
+| Logging | `shared/log.py` | `log()` to stderr — never `print()` (shared code also runs inside the MCP server) |
+| Scripts | `scripts/` | `login.py` (OAuth), `reset_demo.py`, `seed_rules.py`, `setup_assistant_space.py`, `run_eod.py`, `eval_triage.py`, `eval_assistant.py`, `ui_sandbox.py` (real app on fake data) |
+| UI | `ui/` | React + Vite + TypeScript + Tailwind; hash router; all labels in `ui/src/copy.ts` |
 
-## Message categories
+## 5. Message flow: `process_message(message_id)`
 
-`high` (notify now, if focus is on) · `regular` (held for the summary) · `self` (A's own messages; context only). Every row also stores `reason` (e.g. `rule#2 sender=bob@…`, `default:mention`, `ai: reports an outage`), `decided_by` (`rule` / `default` / `ai` / `self`), and `feedback` from the Triage tab.
+```
+1. id already in messages?            → stop ("duplicate")
+2. id in app_posts (we posted it)?    → stop ("skipped:own-post")
+3. fetch text: GET /v1/messages/{id}  (unless the poller already has it)
+4. in the assistant space?
+     from A   → agent replies         ("assistant")
+     not A    → ignore
+5. from A, elsewhere                  → store category=self, reason=self ("self")
+6. everyone else → triage:
+     a. enabled rules that match → highest category wins (high > regular; ties → oldest rule)
+     b. no rule, A @mentioned (or @all)  → high   (reason "default:mention")
+     c. AI_TRIAGE=on                     → AI decides with reason "ai: …" (topic rules judged here)
+     d. otherwise                        → regular (reason "default")
+   store row (category, reason, decided_by, focus_on)
+7. category=high AND focus on         → notify (assistant space post + desktop), set notified_at
+8. publish an SSE event               → UI updates live
+```
 
-## Why the Webex Assistant space
+Rules always beat defaults and AI: a `regular` space rule silences @mentions there unless a `high` mention rule exists.
 
-A bot is blocked on the company network (and the project has no bot code), so there's no separate "assistant" identity in Webex. Instead (the same setup as at the hackathon):
+## 6. Data model (SQLite, `data/focus.db`)
 
-- **A creates a normal space by hand** (only A in it), e.g. "Webex Assistant", and puts its title in `.env` (`ASSISTANT_SPACE_TITLE`). The server finds it by title. It never creates spaces.
-- A chats there. The server reads A's messages through A's login and answers **as A** (an integration can't have its own name in Webex).
-- So the two can be told apart, every server post starts with a header from `templates/chat/space_post.md`: "🤖 **Webex Assistant**" for replies, "🔔 **Webex Assistant**" for alerts and summaries. A's own messages have no header.
-- Webex never notifies you about your own messages, so the space is the **record**, and the **desktop notification** is the actual alert.
+| Table | Holds | Key columns |
+|---|---|---|
+| `kv` | Settings and state | OAuth tokens + refresh token, A's personId, per-room poll cursors, focus on/off, focus profile, assistant space id, webhook id |
+| `messages` | Every message seen (not the assistant space) | `id` (Webex id = dedupe key), `room_id/title/type`, `person_id/email/name`, `text`, `created` (Webex UTC string, compares as text), `mentioned_me`, `category` (`high`/`regular`/`self`), `reason`, `decided_by` (`rule`/`default`/`ai`/`self`), `focus_on`, `notified_at`, `feedback` (`correct`/`should_be_high`/`should_be_regular`) |
+| `rules` | A's rules | `category` (`high`/`regular`), `match_type` (`sender`/`space`/`keyword`/`mention`/`topic`), `value`, `enabled` |
+| `focus_sessions` | Each focus on→off stretch | `started_at`, `ended_at` (NULL while running), `summary_id` |
+| `app_posts` | Ids of every message we posted as A | `webex_message_id` |
+| `chat_messages` | The assistant conversation (shared by Webex space and UI) | `role` (`user`/`assistant`/`notice`), `text`, `source` (`webex`/`ui`/`system`), `cards_json` |
+| `summaries` | Saved summaries | `kind` (`on_demand`/`focus_session`/`end_of_day`), period, `scope` (`held` = regular only / `all`), `data_json` (LLM output), `markdown` (rendered), `delivered_to` |
 
-Every message the server posts is recorded in `app_posts`, so the poller doesn't treat those posts as A's chat input.
+## 7. Tools (one registry)
 
-## Swap points for the company repo
+Defined once in `shared/tools.py` with `@tool`; used by the agent (as OpenAI tool specs), the MCP server, and the UI API. Each returns `{"data": …, "display": <rendered template>}` (plus optional UI `cards`). Descriptions are short with an example, for weaker models.
 
-The hackathon repo will be rebased on this one. Everything company-specific is isolated so the move only touches these places:
+Focus: `get_focus_status`, `set_focus_mode` · Rules: `list_rules`, `add_rule`, `set_rule_enabled`, `delete_rule` (needs `confirm`), `test_rule` · Watches (high keyword/topic rules): `list_watches`, `watch`, `unwatch` · Lookup: `find_contacts`, `find_spaces`, `search_messages` · Triage: `get_triage_stats`, `mark_message` · Summaries: `summarize`, `list_summaries`, `get_summary`, `email_summary` · Profile: `get_focus_profile`, `set_focus_profile`, `explain_focus_profile`.
 
-| Concern | This repo (personal accounts, Mac) | Company repo later | Where to change |
-|---|---|---|---|
-| LLM | OpenAI API, direct, `OPENAI_API_KEY` | Company gateway (OpenAI-compatible, maybe an older model) | `.env`: `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `LLM_MODEL`. Only `shared/llm.py` if the gateway needs special auth |
-| Email | Outbox: `.eml` + `.html` in `data/outbox/` | SMTP or Microsoft Graph | A new backend in `shared/emailer.py` + `EMAIL_BACKEND` |
-| Desktop alert | macOS (`osascript`) | macOS, maybe Windows (`win11toast`) | `.env`: `DESKTOP_NOTIFIER` |
-| Getting messages | Polling (webhook possible at home) | Polling | `.env`: `LISTENER_MODE`, `POLL_INTERVAL` |
-| Network | Direct | Proxy + TLS inspection | `.env`: `HTTPS_PROXY`, `SSL_CERT_FILE` |
-| Alert channel | `assistant_space,desktop` | `assistant_space,desktop` | `.env`: `NOTIFY_CHANNELS` |
+Slash commands (no LLM): `/focus` `/mode [on|off]`, `/rules`, `/rule on|off|delete N`, `/watch [word]`, `/unwatch word`, `/topic subject`, `/profile [text|explain]`, `/summary`, `/help`. Full catalog: [ai-tools.md](ai-tools.md).
+
+## 8. AI pieces
+
+- **Agent loop** (`shared/agent.py`): system prompt from `templates/prompts/assistant.md` → `llm.chat()` with tool specs → run each tool call → feed results back → repeat until a text answer (bounded). The final answer passes through `templates/chat/answer.md`.
+- **AI triage** (`shared/triage_ai.py`): inputs are A's **focus profile** (plain-language "what matters to me"), A's past **corrections** as examples, and **topic rules**. Output via `llm.extract()`: `{category, reason}`. `TRIAGE_MODEL` can be a smaller model.
+- **Summaries**: `llm.extract()` returns structured JSON; the template owns the layout.
+- **Evaluation**: `scripts/eval_triage.py` (accuracy vs. A's feedback), `scripts/eval_assistant.py` (which tools the model picks for ~30 phrases).
+
+## 9. Templates
+
+`templates/notify/` (alerts), `templates/chat/` (every chat reply, incl. `space_post.md` — the "🤖 **Webex Assistant**" header that tells server posts apart from A's own), `templates/summary/` (summary + email), `templates/prompts/` (every LLM prompt). Each file starts with a comment listing its placeholders; `templates/samples.yaml` has sample data for each; `pytest` renders all of them; the UI's Templates tab edits them with preview and validation.
+
+## 10. Web UI
+
+React + Vite + TS + Tailwind in `ui/`, built to `ui/dist` and served by the listener. Tabs: **Assistant** (the mirrored chat), **Triage** (today's messages, reasons, corrections), **Rules** (add with "affects N of today's messages" preview, toggle, delete; focus profile), **Summaries** (read, regenerate, email), **Templates** (editor). Live updates over SSE (`/api/events`). Design notes: [ui.md](ui.md).
+
+## 11. Configuration (`.env`, see `.env.example`)
+
+| Area | Keys |
+|---|---|
+| Webex login | `WEBEX_CLIENT_ID`, `WEBEX_CLIENT_SECRET`, `WEBEX_REDIRECT_URI`, `WEBEX_SCOPES` |
+| Getting messages | `LISTENER_MODE` (`polling`/`webhook`), `POLL_INTERVAL`, `PUBLIC_URL`, `WEBHOOK_SECRET` |
+| Alerts | `NOTIFY_CHANNELS`, `ASSISTANT_SPACE_TITLE`, `ASSISTANT_NAME`, `DESKTOP_NOTIFIER`, `UI_URL` |
+| AI | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `LLM_MODEL`, `AI_TRIAGE`, `TRIAGE_MODEL` |
+| Summaries | `EOD_ENABLED`, `EOD_TIME`, `EOD_SCOPE`, `EMAIL_TO` |
+| Storage | `DB_PATH`, `TEMPLATES_DIR` |
+| Network | `HTTPS_PROXY`, `SSL_CERT_FILE` |
+
+## 12. Adapting to another environment
+
+Environment-specific parts are isolated so moving the system only touches these places:
+
+| Concern | Default here | Where to change |
+|---|---|---|
+| LLM | OpenAI API, direct | `.env`: `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `LLM_MODEL`; only `shared/llm.py` if the gateway needs special auth or another SDK |
+| Email | Outbox folder | A new backend in `shared/emailer.py` + `EMAIL_BACKEND` |
+| Desktop alert | macOS `osascript` | `.env`: `DESKTOP_NOTIFIER` (`win11toast` on Windows) |
+| Getting messages | Polling | `.env`: `LISTENER_MODE`, `POLL_INTERVAL`; a new mode only needs to call `process_message()` |
+| Network | Direct | `.env`: `HTTPS_PROXY`, `SSL_CERT_FILE` |
+| Alert channels | `assistant_space,desktop` | `.env`: `NOTIFY_CHANNELS` |
+
+**Rebuild order** (each step testable on its own; see [PLAN.md](PLAN.md) phases): DB + config → OAuth login + Webex client → polling + pipeline + rules → templates + notifier + assistant space → tool registry (+ MCP) → agent + slash commands → summaries + scheduler + outbox → UI (triage, rules) → UI (chat, summaries, SSE) → AI triage → template editor.
+
+## 13. Where it could go next
+
+A per-user desktop app (local encrypted storage, Webex SDK WebSocket instead of polling, one org-wide integration) is the proposed production direction — not built. See decision D-12 and [discussions/2026-12-16-production-direction.md](discussions/2026-12-16-production-direction.md).

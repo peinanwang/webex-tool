@@ -2,7 +2,7 @@
 
 Manual setup, no code. Do these in the Webex app and on developer.webex.com.
 
-**Status: done (2026-10-21).** The company network questions are still open; they don't block Phase 1.
+**Status: done (2026-10-21).** The corporate network questions are still open; they don't block Phase 1.
 
 ## Accounts
 
@@ -40,11 +40,11 @@ Manual setup, no code. Do these in the Webex app and on developer.webex.com.
 - [x] Test it: `ngrok http 8000` shows a public `https://…ngrok-free.app` URL that forwards to localhost
 - Inspector at http://127.0.0.1:4040 shows every request through the tunnel (useful for debugging webhooks)
 
-## Company network (ask IT before demo day; doesn't block Phase 1)
+## Corporate network (ask IT before demo day; doesn't block Phase 1)
 
 - [ ] Are ngrok or other tunnels allowed? (If not, use polling mode there.)
 - [ ] Does outbound HTTPS need a proxy? (`HTTPS_PROXY`)
-- [ ] Is there TLS inspection? If so, get the company CA bundle (for `SSL_CERT_FILE`)
+- [ ] Is there TLS inspection? If so, get the corporate CA bundle (for `SSL_CERT_FILE`)
 
 ## Keep safe (these go into `.env`, never commit them)
 
@@ -54,5 +54,5 @@ Manual setup, no code. Do these in the Webex app and on developer.webex.com.
 
 ## Checkpoint
 
-- [x] All setup boxes above are checked (the company network items can stay open)
+- [x] All setup boxes above are checked (the corporate network items can stay open)
 - [x] The three secrets are saved somewhere private

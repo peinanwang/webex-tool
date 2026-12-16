@@ -1,20 +1,26 @@
 # Webex Focus
 
-POC (started at a company hackathon): keep Webex quiet while the user focuses. Every message is triaged into **High priority** (notify now) or **Regular** (held for a summary). The user talks to an **AI assistant** in a private Webex "Webex Assistant" space, or in a local **web UI**, to get summaries, check and change rules, and turn focus mode on and off.
+Personal POC: keep Webex quiet while the user focuses. Every message is triaged into **High priority** (notify now) or **Regular** (held for a summary). The user talks to an **AI assistant** in a private Webex "Webex Assistant" space, or in a local **web UI**, to get summaries, check and change rules, and turn focus mode on and off.
 
 Full phased plan: @docs/PLAN.md. AI tool catalog: `docs/ai-tools.md`. UI design: `docs/ui.md`. Original requirements: `docs/new_requirements.md`.
+
+## Docs are the memory between sessions
+
+I work on this repo from many places (Claude Code on phone, desktop, web, VS Code). **Start every session with `docs/README.md`**: it says what to read first (`docs/decisions.md`, the newest `docs/discussions/` file) and what must be written down before the session ends (discussions, decisions, architecture changes, concept notes in `docs/learn/`). This repo is **public**: follow the "Rules for public content" there.
+
+@docs/README.md
 
 **Status:** v2 is built (Phases 3–11; see PLAN.md). Start everything with `python -m listener` (http://localhost:8000). User-level checks: `docs/VERIFY.md`. Tests: `pytest` (no Webex/OpenAI needed; tests use a temp DB, never `data/focus.db`).
 
 ## Project context
 
-- Built and tested on personal free Webex accounts. The demo must also run on the **company network** (no bot, no ngrok, proxy + TLS inspection).
+- Built and tested on personal free Webex accounts. It must also run on a **restricted corporate network** (no bot, no ngrok, proxy + TLS inspection).
 - This repo is the single home for everything: Python app, MCP server, templates, web UI (`ui/`), and docs.
-- A non-technical coworker will edit the product's wording, so **all user-facing text lives in `templates/`**.
-- The hackathon code lives on the company network and is not available here. This repo implements everything, and the company repo will later be rebased on it. Keep company-specific parts behind the swap points in `docs/architecture.md`.
-- LLM: OpenAI API, direct, with an API key. Later the company uses its own OpenAI-compatible gateway, possibly with an older (GPT-4 class) model, so code must work on weaker models (see Conventions).
+- A non-technical teammate will edit the product's wording, so **all user-facing text lives in `templates/`**.
+- Keep environment-specific parts (LLM endpoint, email delivery, network, notifier) behind the swap points in `docs/architecture.md` ("Adapting to another environment"). `docs/architecture.md` must stay complete enough to rebuild the system from it alone.
+- LLM: OpenAI API, direct, with an API key. It must also work through any OpenAI-compatible gateway, possibly with an older (GPT-4 class) model, so code must work on weaker models (see Conventions).
 - Demo machine: **macOS**. Windows desktop notifications should also work.
-- Email is **mocked**: summaries are "sent" by writing `.eml` + `.html` to `data/outbox/`. A coworker adds real delivery later.
+- Email is **mocked**: summaries are "sent" by writing `.eml` + `.html` to `data/outbox/`. Real delivery is added later behind `shared/emailer.send()`.
 
 ## How to work with me
 
@@ -48,7 +54,7 @@ Python 3.11+, FastAPI, uvicorn, httpx, official `mcp` SDK **v2** (`from mcp.serv
 ## Webex facts (don't re-discover these)
 
 - No API can block delivery, suppress a push notification, or mute a space. The user mutes spaces or uses DND in the Webex client.
-- **No bot.** A bot is blocked on the company network, so the project has no bot code: everything goes through A's integration login, and ngrok/webhooks can't reach the laptop → polling.
+- **No bot.** A bot can be blocked by network/org policy, so the project has no bot code: everything goes through A's integration login, and ngrok/webhooks can't reach the laptop → polling.
 - **Integration posts are sent as A, and Webex never notifies you about your own messages.** Alerts therefore go to the Webex Assistant space (the record) **plus a desktop notification** (the real alert). The bot channel is optional, for home use.
 - Every message we post as A is recorded in `app_posts`. The pipeline skips those ids, otherwise polling would treat our replies as A's chat input (loop).
 - The Webex Assistant space is **created by A by hand** (only A in it); the server finds it by title (`ASSISTANT_SPACE_TITLE`) and never creates spaces. Everything posted there is sent as A, so every server post is wrapped by `templates/chat/space_post.md` (a "🤖 **Webex Assistant**" header) to tell it apart from A's own messages. A's own messages carry no header.
@@ -58,8 +64,8 @@ Python 3.11+, FastAPI, uvicorn, httpx, official `mcp` SDK **v2** (`from mcp.serv
 - No history backfill: the DB only has messages since the listener first started. Polling catches up on restart because cursors persist; webhook mode loses messages while down.
 - Personal access tokens expire in ~12h; use integration OAuth + refresh token (stored in `kv`; migrations must keep `kv`).
 - Free ngrok URL changes on restart → listener deletes and re-registers its webhook on startup.
-- Polling: `GET /v1/rooms?sortBy=lastactivity`, then `GET /v1/messages?roomId=` for rooms active since their cursor (per-room cursor in `kv`, dedupe by id, first run starts at "now"). 500 ms worked at the hackathon; default `POLL_INTERVAL=2`; the client honors `Retry-After` on 429.
-- Company network: outbound calls may need `HTTPS_PROXY`; TLS inspection causes `CERTIFICATE_VERIFY_FAILED` → point `SSL_CERT_FILE` at the company CA bundle. This applies to the LLM API too.
+- Polling: `GET /v1/rooms?sortBy=lastactivity`, then `GET /v1/messages?roomId=` for rooms active since their cursor (per-room cursor in `kv`, dedupe by id, first run starts at "now"). 500 ms worked in a field test; default `POLL_INTERVAL=2`; the client honors `Retry-After` on 429.
+- Corporate network: outbound calls may need `HTTPS_PROXY`; TLS inspection causes `CERTIFICATE_VERIFY_FAILED` → point `SSL_CERT_FILE` at the corporate CA bundle. This applies to the LLM API too.
 - Webhook signature: verify `X-Spark-Signature` (HMAC-SHA1 of body with webhook secret).
 
 ## Triage semantics

@@ -1,6 +1,6 @@
 # What the AI assistant can do
 
-A talks to the assistant in plain language, in the Webex **Webex Assistant** space or the UI's **Assistant** tab (same conversation). The assistant is an LLM (OpenAI API; later the company's OpenAI-compatible gateway) with the **tools** below. A tool is a Python function the model can ask us to run. The model picks the tool and fills in its arguments, we run it, and the model writes the answer from the result.
+A talks to the assistant in plain language, in the Webex **Webex Assistant** space or the UI's **Assistant** tab (same conversation). The assistant is an LLM (OpenAI API, or any OpenAI-compatible gateway) with the **tools** below. A tool is a Python function the model can ask us to run. The model picks the tool and fills in its arguments, we run it, and the model writes the answer from the result.
 
 The same tools are exposed to Claude Code / Copilot through the MCP server. That gives us a free test bench before the in-app agent exists (Phase 5), and power users get the same features from their IDE.
 

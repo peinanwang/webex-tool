@@ -9,13 +9,13 @@ It supports two ways of finding new messages, chosen by `LISTENER_MODE` in `.env
 | How | Webex POSTs to us when a message is created | We ask Webex every `POLL_INTERVAL` seconds |
 | Speed | Instant | Up to ~10–15s delay |
 | Needs | ngrok (public URL) | Outbound HTTPS only |
-| Use for | Home / personal setup | Company network (ngrok likely blocked) |
+| Use for | Home / personal setup | Corporate network (ngrok likely blocked) |
 
 Both modes call the same `process_message(message_id)` function, so everything after "we found a new message" is identical.
 
 ## Learn first
 - **Webhook**: instead of us asking Webex, Webex sends an HTTP POST to our URL when something happens. That URL must be publicly reachable, which is why we use ngrok to expose `localhost:8000`.
-- **Polling**: we ask Webex "anything new?" on a timer. It's slower and makes more API calls, but it only needs outgoing requests, which company firewalls allow.
+- **Polling**: we ask Webex "anything new?" on a timer. It's slower and makes more API calls, but it only needs outgoing requests, which corporate firewalls allow.
 - **Payload has IDs only**: for privacy, the webhook body doesn't include message text. We call `GET /v1/messages/{id}` with A's token to get it.
 - **Signature**: Webex signs each webhook request with HMAC-SHA1 of the body using our webhook secret (`X-Spark-Signature`). We check it so random people can't post fake messages to our URL.
 - **FastAPI lifespan**: code that runs once when the app starts and stops. We use it to register the webhook (webhook mode) or start the background polling loop (polling mode).
@@ -56,7 +56,7 @@ Both modes call the same `process_message(message_id)` function, so everything a
 ### Run notes (in `docs/VERIFY.md`; README comes in Phase 7)
 - [x] Webhook mode: start `ngrok http 8000`, then (`PUBLIC_URL` can stay empty; it's auto-detected from ngrok) `uvicorn listener.main:app --port 8000`
 - [x] Polling mode: set `LISTENER_MODE=polling`, then `uvicorn listener.main:app --port 8000` (no ngrok)
-- [x] Company network: set `HTTPS_PROXY` / `SSL_CERT_FILE` if needed
+- [x] Corporate network: set `HTTPS_PROXY` / `SSL_CERT_FILE` if needed
 
 ## Checkpoint
 

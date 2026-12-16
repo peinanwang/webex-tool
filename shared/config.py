@@ -43,7 +43,7 @@ WEBEX_SCOPES = " ".join((os.getenv("WEBEX_SCOPES", "").strip() or
 LISTENER_MODE = os.getenv("LISTENER_MODE", "polling")
 PUBLIC_URL = os.getenv("PUBLIC_URL", "")
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "")
-# Seconds between polls; decimals are fine (0.5 worked at the hackathon; watch for HTTP 429).
+# Seconds between polls; decimals are fine (0.5 worked in a field test; watch for HTTP 429).
 POLL_INTERVAL = float(os.getenv("POLL_INTERVAL", "2"))
 PORT = int(os.getenv("PORT", "8000"))
 
@@ -56,7 +56,7 @@ NOTIFY_CHANNELS = [c.strip() for c in os.getenv("NOTIFY_CHANNELS", "assistant_sp
 DESKTOP_NOTIFIER = os.getenv("DESKTOP_NOTIFIER", "auto")
 UI_URL = os.getenv("UI_URL", f"http://localhost:{PORT}").rstrip("/")
 
-# --- LLM (OpenAI; later the company's OpenAI-compatible gateway via OPENAI_BASE_URL) ---
+# --- LLM (OpenAI, or any OpenAI-compatible gateway via OPENAI_BASE_URL) ---
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "")
 OPENAI_ORG_ID = os.getenv("OPENAI_ORG_ID", "")

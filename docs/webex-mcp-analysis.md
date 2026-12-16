@@ -45,12 +45,12 @@ This is the "Onboard MCP" card on developer.webex.com. It registers your own MCP
 | Summarize what was held | ⚠️ The AI could read recent messages, but can't tell which were held | `get_digest_input(scope="held")` |
 | Summarize any period across all spaces | ⚠️ Possible but slow: many API calls through the AI for each summary | One local DB query |
 | Work on free personal accounts | ❓ Needs admin enablement; free-account support unknown | ✅ Uses a standard integration + bot |
-| Work on the company network | ❓ Depends on the org enabling it | ✅ Polling mode needs outbound HTTPS only |
+| Work on a restricted corporate network | ❓ Depends on the org enabling it | ✅ Polling mode needs outbound HTTPS only |
 
 In short:
 - **Wrong layer.** The core of the project is an always-on filter. MCP tools run only when an AI calls them, so no MCP server (Webex's or ours) can do real-time filtering. That's the listener's job.
 - **Missing our data.** Rules, held/relayed status, and reasons exist only in our database. Webex's server can't know about them.
-- **Access risk.** It needs admin enablement and may not work on free accounts, so a hackathon demo shouldn't depend on it.
+- **Access risk.** It needs admin enablement and may not work on free accounts, so a demo shouldn't depend on it.
 - **"Onboard MCP" is the reverse direction.** It's for Webex's AI to call your tools. Our AI host is Claude Code / Copilot.
 
 ## Why build our own MCP server
@@ -58,7 +58,7 @@ In short:
 - **It exposes our data.** Rules, message statuses and reasons, and digests live in our SQLite DB. A small FastMCP server is the simplest way to let Claude Code / Copilot read and change them in plain language.
 - **It's small.** It's one Python file with about 10 tools, runs locally over stdio, and needs no public URL, hosting, or admin approval.
 - **Summaries are fast and complete.** Every message the listener saw is already stored with its status, so a summary is one query.
-- **The demo is under our control.** It works the same on personal accounts and the company network.
+- **The demo is under our control.** It works the same on personal accounts and on a corporate network.
 
 ## Possible later use (stretch, after Phase 7)
 

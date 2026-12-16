@@ -95,7 +95,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST localhost:8000/webhook -d '{}'
 
 ## 4. Polling mode (Phase 3)
 
-**Proves:** the listener works with **no ngrok and no public URL** (the company-network setup), doesn't import old history, catches up after downtime, and never stores a message twice.
+**Proves:** the listener works with **no ngrok and no public URL** (the corporate-network setup), doesn't import old history, catches up after downtime, and never stores a message twice.
 
 1. Stop the listener (Ctrl+C) and ngrok. In `.env` set `LISTENER_MODE=polling`.
 2. Start: `uvicorn listener.main:app --port 8000`

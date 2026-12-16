@@ -2,11 +2,11 @@
 
 **Status: built 2026-10-26** (automated tests pass). Hands-on checks: [VERIFY.md](../VERIFY.md).
 
-Make the alert path work on the company network: no bot, no ngrok. Also introduce templates, because the first user-facing text (the alert) is written in this phase.
+Make the alert path work on a restricted corporate network: no bot, no ngrok. Also introduce templates, because the first user-facing text (the alert) is written in this phase.
 
 ## Learn first
 - **Templates (Jinja2)**: a text file with placeholders, like `🔔 **{{ sender }}** in {{ space }}`. Code passes in the values, and the template decides the wording and layout. A non-technical teammate can change the wording without touching Python. `{% if %}` and `{% for %}` exist for the rare case that needs logic.
-- **Why integration posts don't alert you**: the integration acts *as A*. Webex never notifies you about your own messages. So the post in the Webex Assistant space is the record, and a **desktop notification** from our Python process is the actual alert. (The hackathon used the same workaround. Its code isn't available, so we build it here.)
+- **Why integration posts don't alert you**: the integration acts *as A*. Webex never notifies you about your own messages. So the post in the Webex Assistant space is the record, and a **desktop notification** from our Python process is the actual alert.
 - **Our own posts come back through polling**: everything we post into the Webex Assistant space shows up as a new message from A. We record each id in `app_posts` and skip those messages, otherwise we'd loop.
 
 ## Action items
@@ -34,7 +34,7 @@ Make the alert path work on the company network: no bot, no ngrok. Also introduc
 - [ ] `notify(row)` sends to each channel in `NOTIFY_CHANNELS` (e.g. `assistant_space,desktop`). One channel failing doesn't stop the others. Sets `notified_at`
 - [ ] `assistant_space`: `user_send(render("notify/assistant_post.md", …))`
 - [x] ~~`bot`: the existing Priority bot relay (home setup only)~~ (2026-10-26: bot code removed; not used)
-- [ ] `.env.example`: `NOTIFY_CHANNELS` (default `assistant_space,desktop`, the same as the company setup, so home testing rehearses the real path), `ASSISTANT_SPACE_TITLE`, `DESKTOP_NOTIFIER`, `UI_URL`, and a comment explaining each channel
+- [ ] `.env.example`: `NOTIFY_CHANNELS` (default `assistant_space,desktop`, the same as the corporate-network setup, so home testing rehearses the real path), `ASSISTANT_SPACE_TITLE`, `DESKTOP_NOTIFIER`, `UI_URL`, and a comment explaining each channel
 
 ### Desktop notifications (`shared/desktop_notify.py`)
 > 2026-10-26: `osascript` is the chosen macOS mode. terminal-notifier is blocked by macOS 27, so the code falls back to osascript if it's selected, and clickable alerts were dropped.

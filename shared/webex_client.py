@@ -5,7 +5,7 @@ the kv table) is refreshed automatically. It's used for everything: reading mess
 managing webhooks, and posting into A's Webex Assistant space.
 
 httpx honors HTTPS_PROXY and SSL_CERT_FILE from the environment, which is all the
-company network setup needs.
+corporate network setup needs.
 
 Run `python -m shared.webex_client` to check the login.
 """

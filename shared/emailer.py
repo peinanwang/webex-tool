@@ -8,7 +8,7 @@ Outbox (EMAIL_BACKEND=outbox, the only backend today) writes two files to OUTBOX
                in Apple Mail looking exactly like the received email.
 - <name>.html  just the body, for a quick look in a browser (the UI links to it).
 
-For the coworker adding real delivery: add a function like `_send_smtp(to, subject, html, text)`
+To add real delivery: add a function like `_send_smtp(to, subject, html, text)`
 (smtplib + SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASSWORD settings) or `_send_graph(...)` (Microsoft
 Graph sendMail), and pick it in send() based on config.EMAIL_BACKEND. Keep the return value a short
 description of where it went; it's stored in summaries.delivered_to and shown in the UI.

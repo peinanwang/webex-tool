@@ -16,7 +16,7 @@ Set up the repo layout, config, and the SQLite database that both processes shar
   - `PUBLIC_URL` (the ngrok URL; webhook mode only; filled in Phase 3)
   - `POLL_INTERVAL=10` (seconds; polling mode only)
   - `DB_PATH=data/focus.db`
-  - Commented-out `HTTPS_PROXY` / `SSL_CERT_FILE` with a note: only needed on the company network
+  - Commented-out `HTTPS_PROXY` / `SSL_CERT_FILE` with a note: only needed on a corporate network
 - [x] `shared/config.py`: loads `.env` and exposes settings
 - [x] `shared/db.py`: connect with WAL mode, `init_db()` creates tables:
   - `kv` (key, value): OAuth tokens, A's personId, webhook id, bot's personId, polling cursors (`poll_cursor:<roomId>`)

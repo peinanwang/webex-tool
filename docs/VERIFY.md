@@ -486,7 +486,7 @@ Run it any time after section 5, in the **Webex Assistant** space or the web pag
 | Login: "invalid_scope"                                                         | `WEBEX_SCOPES` asks for something not ticked on the integration (0.2)                                           |
 | "Not logged in. Run: python -m scripts.login"                                  | Run it (as A)                                                                                                   |
 | No desktop notification, but the 🔔 post shows up in the Webex Assistant space | macOS notification permission for Script Editor (0.3), or Focus/Do Not Disturb is on                            |
-| Nothing arrives at all; top bar dot is red "Not polling"                       | Network/proxy. On the company network set`HTTPS_PROXY` and `SSL_CERT_FILE` in `.env`                            |
+| Nothing arrives at all; top bar dot is red "Not polling"                       | Network/proxy. On a corporate network set`HTTPS_PROXY` and `SSL_CERT_FILE` in `.env`                            |
 | Every unmatched message is "default", never "ai: …"                            | `OPENAI_API_KEY` missing or `AI_TRIAGE=off`. The startup line shows "AI triage: off"                            |
 | "notify me when B writes" → "I couldn't find anyone…"                          | B hasn't messaged A since the reset. Have B send anything first, or give the email:`notify me when b@… writes`  |
 | An @mention didn't alert                                                       | A Regular rule for that space matched (5.6). Add`always notify me when I'm mentioned`                           |
