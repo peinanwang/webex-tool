@@ -83,7 +83,7 @@ flowchart LR
 | Focus mode | `shared/focus.py` | On/off flag in `kv`, `focus_sessions` rows; turning off triggers a session summary |
 | Notifier | `shared/notifier.py`, `shared/desktop_notify.py` | `NOTIFY_CHANNELS`: `assistant_space` (post as A) and `desktop` (`osascript` on macOS — text passed as arguments, never pasted into the script; `win11toast` on Windows) |
 | Agent | `shared/agent.py` | Slash commands first (no LLM), else the tool-calling loop. History from `chat_messages` |
-| LLM adapter | `shared/llm.py` | The only file importing `openai`. `chat()` (with tools, no parallel tool calls) and `extract()` (structured output via a forced tool call; in local mode it also accepts a plain-JSON reply). Remote API or Ollama, chosen by `USE_LOCAL_LLM` |
+| LLM adapter | `shared/llm.py` | The only file importing `openai`. `chat()` (with tools, no parallel tool calls) and `extract()` (structured output via a forced tool call) |
 | Tools | `shared/tools.py` | The single registry (see §7) |
 | Summaries | `shared/summary.py` | LLM writes JSON (`templates/prompts/summarize.md`), `templates/summary/summary.md` renders it |
 | Email | `shared/emailer.py` | `send()` → outbox backend: `.eml` + `.html` in `data/outbox/` |
@@ -162,8 +162,7 @@ React + Vite + TS + Tailwind in `ui/`, built to `ui/dist` and served by the list
 | Webex login | `WEBEX_CLIENT_ID`, `WEBEX_CLIENT_SECRET`, `WEBEX_REDIRECT_URI`, `WEBEX_SCOPES` |
 | Getting messages | `LISTENER_MODE` (`polling`/`webhook`), `POLL_INTERVAL`, `PUBLIC_URL`, `WEBHOOK_SECRET` |
 | Alerts | `NOTIFY_CHANNELS`, `ASSISTANT_SPACE_TITLE`, `ASSISTANT_NAME`, `DESKTOP_NOTIFIER`, `UI_URL` |
-| AI | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `LLM_MODEL`, `AI_TRIAGE`, `TRIAGE_MODEL`, `LLM_TIMEOUT`, `TRIAGE_TIMEOUT` |
-| Local AI | `USE_LOCAL_LLM` (true = Ollama, overrides the remote settings), `OLLAMA_BASE_URL`, `OLLAMA_MODEL` |
+| AI | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `LLM_MODEL`, `AI_TRIAGE`, `TRIAGE_MODEL` |
 | Summaries | `EOD_ENABLED`, `EOD_TIME`, `EOD_SCOPE`, `EMAIL_TO` |
 | Storage | `DB_PATH`, `TEMPLATES_DIR` |
 | Network | `HTTPS_PROXY`, `SSL_CERT_FILE` |
@@ -174,7 +173,7 @@ Environment-specific parts are isolated so moving the system only touches these 
 
 | Concern | Default here | Where to change |
 |---|---|---|
-| LLM | OpenAI API, direct | `.env`: `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `LLM_MODEL`; only `shared/llm.py` if the gateway needs special auth or another SDK. Local model: `USE_LOCAL_LLM=true` + `OLLAMA_*` ([ollama.md](ollama.md)) |
+| LLM | OpenAI API, direct | `.env`: `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `LLM_MODEL`; only `shared/llm.py` if the gateway needs special auth or another SDK |
 | Email | Outbox folder | A new backend in `shared/emailer.py` + `EMAIL_BACKEND` |
 | Desktop alert | macOS `osascript` | `.env`: `DESKTOP_NOTIFIER` (`win11toast` on Windows) |
 | Getting messages | Polling | `.env`: `LISTENER_MODE`, `POLL_INTERVAL`; a new mode only needs to call `process_message()` |

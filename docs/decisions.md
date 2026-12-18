@@ -75,8 +75,3 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 **Add a minimal version in `mini/`: standard library only, personal access token, slash commands, optional AI.**
 *Why:* a version that runs anywhere Python 3.11 runs (no package installs, works behind a proxy with a CA bundle), small enough to read in one sitting and to rebuild from. The full app stays the reference design.
 *Trade-offs:* the token expires after ~12 h; no UI, no natural-language rule changes; wording in `mini/text.toml` (TOML, not Jinja) to avoid a dependency.
-
-### D-16 · 2026-12-18 · Active
-**One boolean, `USE_LOCAL_LLM`, switches all AI calls between the remote API and a local Ollama model** (full app and `mini/`).
-*Why:* lets the AI run with no data leaving the machine and no API key; Ollama's OpenAI-compatible API means the same code path (only URL, key, model, timeouts change).
-*Handling small-model limits:* `extract()` adds a plain-JSON fallback prompt and parses JSON from text when the model ignores the forced tool call; no `parallel_tool_calls` for Ollama; longer timeouts; `localhost` added to `NO_PROXY` so a corporate proxy doesn't catch local calls. Setup: [ollama.md](ollama.md).

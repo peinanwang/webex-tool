@@ -13,5 +13,4 @@ Template for a new note: **TL;DR** → the concepts → trade-offs (a table if u
 | [oauth-for-desktop-apps.md](oauth-for-desktop-apps.md) | OAuth 2.0 roles and flow, access vs. refresh tokens, scopes, public vs. confidential clients, PKCE | 2026-12-16 |
 | [desktop-apps.md](desktop-apps.md) | Electron vs. Tauri vs. native, sidecar processes, packaging, code signing, auto-update, enterprise distribution | 2026-12-16 |
 | [data-on-device.md](data-on-device.md) | Encryption at rest, SQLCipher, OS keychains, retention, data minimization, legal hold / e-discovery | 2026-12-16 |
-| [local-llms.md](local-llms.md) | Open-weight models, quantization, RAM, Ollama's OpenAI-compatible API, tool calling on small models, NO_PROXY | 2026-12-18 |
 | [search-and-rag.md](search-and-rag.md) | Full-text search (FTS5), embeddings, hybrid search, RAG, citations against hallucination | 2026-12-16 |
