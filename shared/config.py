@@ -63,13 +63,30 @@ OPENAI_ORG_ID = os.getenv("OPENAI_ORG_ID", "")
 OPENAI_PROJECT_ID = os.getenv("OPENAI_PROJECT_ID", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4.1-mini")
 LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "30"))
+
+# --- Local model on Ollama instead of the remote API (USE_LOCAL_LLM=true) ---
+# Ollama serves an OpenAI-compatible API on this machine, so shared/llm.py keeps using the same
+# OpenAI SDK; only the base URL, key, and model change. No key is needed and no data leaves the machine.
+USE_LOCAL_LLM = _flag("USE_LOCAL_LLM", "false")
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1").rstrip("/")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
+if USE_LOCAL_LLM:
+    LLM_MODEL = OLLAMA_MODEL
+    # Local models are slower (especially the first call, which loads the model into memory).
+    LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "120"))
+    # A corporate HTTPS_PROXY must not catch calls to this machine: make localhost bypass the proxy.
+    _no_proxy = os.getenv("NO_PROXY") or os.getenv("no_proxy") or ""
+    if "localhost" not in _no_proxy:
+        _no_proxy = ",".join(p for p in (_no_proxy, "localhost", "127.0.0.1") if p)
+        os.environ["NO_PROXY"] = os.environ["no_proxy"] = _no_proxy
 AGENT_MAX_STEPS = int(os.getenv("AGENT_MAX_STEPS", "5"))
 AGENT_HISTORY_TURNS = int(os.getenv("AGENT_HISTORY_TURNS", "20"))
 
 # --- AI triage (messages no rule matched) ---
 AI_TRIAGE = _flag("AI_TRIAGE", "on")
-TRIAGE_MODEL = os.getenv("TRIAGE_MODEL", "") or LLM_MODEL
-TRIAGE_TIMEOUT = float(os.getenv("TRIAGE_TIMEOUT", "8"))
+# In local mode TRIAGE_MODEL is ignored (the one Ollama model does everything).
+TRIAGE_MODEL = LLM_MODEL if USE_LOCAL_LLM else (os.getenv("TRIAGE_MODEL", "") or LLM_MODEL)
+TRIAGE_TIMEOUT = float(os.getenv("TRIAGE_TIMEOUT", "60" if USE_LOCAL_LLM else "8"))
 
 # --- Summaries & email (email is mocked: written to OUTBOX_DIR) ---
 EOD_ENABLED = _flag("EOD_ENABLED", "on")

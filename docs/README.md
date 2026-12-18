@@ -18,6 +18,7 @@ Then read only what the task needs:
 | The web UI | [`ui.md`](ui.md) |
 | Hands-on checks with real accounts | [`VERIFY.md`](VERIFY.md), demo script in [`DEMO.md`](DEMO.md) |
 | Concepts explained (networking, OAuth, desktop apps, search, …) | [`learn/`](learn/) |
+| Run the AI on a local model (Ollama) | [`ollama.md`](ollama.md) |
 | The smallest working version (start here to rebuild) | [`../mini/README.md`](../mini/README.md) |
 
 ## Folder map

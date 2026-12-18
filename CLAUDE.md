@@ -18,7 +18,7 @@ I work on this repo from many places (Claude Code on phone, desktop, web, VS Cod
 - This repo is the single home for everything: Python app, MCP server, templates, web UI (`ui/`), and docs.
 - A non-technical teammate will edit the product's wording, so **all user-facing text lives in `templates/`**.
 - Keep environment-specific parts (LLM endpoint, email delivery, network, notifier) behind the swap points in `docs/architecture.md` ("Adapting to another environment"). `docs/architecture.md` must stay complete enough to rebuild the system from it alone.
-- LLM: OpenAI API, direct, with an API key. It must also work through any OpenAI-compatible gateway, possibly with an older (GPT-4 class) model, so code must work on weaker models (see Conventions).
+- LLM: OpenAI API, direct, with an API key — or a local Ollama model with `USE_LOCAL_LLM=true` (`docs/ollama.md`). It must also work through any OpenAI-compatible gateway, possibly with an older (GPT-4 class) model, so code must work on weaker models (see Conventions).
 - Demo machine: **macOS**. Windows desktop notifications should also work.
 - Email is **mocked**: summaries are "sent" by writing `.eml` + `.html` to `data/outbox/`. Real delivery is added later behind `shared/emailer.send()`.
 

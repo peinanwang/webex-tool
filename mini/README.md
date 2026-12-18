@@ -17,7 +17,7 @@ Needs Python 3.11+.
 1. **Assistant space.** In Webex, create a space named `Webex Assistant` with only you in it.
 2. **Token.** Go to [developer.webex.com](https://developer.webex.com), log in, open *Getting started*, and copy your **personal access token** (valid ~12 hours).
 3. **Config.** `cp mini/.env.example mini/.env` and paste the token into `WEBEX_TOKEN=`.
-   Optional: an OpenAI-compatible `LLM_API_KEY` (and `LLM_BASE_URL`, `LLM_MODEL`).
+   Optional: an OpenAI-compatible `LLM_API_KEY` (and `LLM_BASE_URL`, `LLM_MODEL`), **or** a local model: `USE_LOCAL_LLM=true` with Ollama running (see [../docs/ollama.md](../docs/ollama.md)).
    On a corporate network: set `HTTPS_PROXY` and, if you see `CERTIFICATE_VERIFY_FAILED`, `SSL_CERT_FILE` (the corporate CA bundle).
 4. **Run** from the repo root: `python -m mini`
    You should see: `Webex Focus (minimal) is running as <your name>. Focus is off. …`

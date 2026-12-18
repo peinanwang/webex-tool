@@ -248,3 +248,7 @@ prompts/explain_profile.md:
     - {category: high, match_type: mention, value: ""}
   examples:
     - {sender: Carol Diaz, space: Team Chat, text: "anyone up for lunch?", label: regular}
+
+prompts/json_fallback.md:
+  function: submit_triage
+  keys: [category, reason]
