@@ -97,7 +97,7 @@ Open questions now live in [decisions.md](decisions.md#open-questions).
 
 ## Deployment items (environment-specific, not done in this repo)
 
-- [ ] Point `OPENAI_BASE_URL` / `OPENAI_API_KEY` at the target LLM gateway and re-run the AI checkpoints on its model (steps: [llm-gateway.md](llm-gateway.md))
+- [ ] Point `OPENAI_BASE_URL` / `OPENAI_API_KEY` at the target LLM gateway and re-run the AI checkpoints on its model
 - [ ] Real email delivery (SMTP or Microsoft Graph) behind `shared/emailer.send()`
 
 ## Status log
