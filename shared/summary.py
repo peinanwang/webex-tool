@@ -129,7 +129,10 @@ def summary_view(row: dict) -> dict:
             "period": describe_period(parse_webex(row["period_start"]), parse_webex(row["period_end"])),
             "period_start": row["period_start"], "period_end": row["period_end"],
             "markdown": row["markdown"], "created": row["created_at"],
-            "delivered_at": row["delivered_at"], "delivered_to": row["delivered_to"]}
+            "delivered_at": row["delivered_at"], "delivered_to": row["delivered_to"],
+            # Links to download it as a file (served by listener/api.py, on this computer only).
+            "downloads": {fmt: f"{config.UI_URL}/api/summaries/{row['id']}/download?format={fmt}"
+                          for fmt in ("txt", "docx")}}
 
 
 def summary_card(row: dict) -> dict:
@@ -148,6 +151,7 @@ def summarize_session(session_id: int) -> dict | None:
     row = generate(parse_webex(session["started_at"]), parse_webex(session["ended_at"]), "held", "focus_session")
     db.set_session_summary(session_id, row["id"])
     post(render("chat/focus_off_summary.md", summary=row["markdown"], summary_id=row["id"],
+                downloads=summary_view(row)["downloads"],
                 link=f"{config.UI_URL}/#/summaries?id={row['id']}"),
          role="notice", cards=[summary_card(row)])
     return row

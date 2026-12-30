@@ -72,6 +72,11 @@ Controls the app can add, whatever the answer:
 - **Transparency**: every AI answer lists the messages it was given ("sources sent to AI"), and a local log records what was sent and when.
 - **Retention** covers that log too.
 
+### Decided: keyword-first (D-18)
+
+The user chose to drop per-message AI: rules and keywords decide; the AI only helps set them up (topics and the focus profile become keywords) and answers when asked. No daily summary; summaries on request for any period, downloadable as text or Word. Built the same day.
+
 ## Next steps
 
-User to choose: cut triage tokens (ideas 1–3 are small) or build AI-led search (above), with the controls listed here.
+1. AI-led search over local messages (FTS5 + agent-planned queries + answers with links), with excluded spaces and a "sources sent to AI" list.
+2. Try keyword-first triage with real accounts: `python -m scripts.send_test_messages` (expect the AI-only cases to fall to Regular unless the profile's keywords cover them).

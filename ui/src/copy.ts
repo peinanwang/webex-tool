@@ -72,7 +72,8 @@ export const copy = {
   },
   summaries: {
     title: "Summaries",
-    subtitle: "Made on request, when focus ends, and every night at 23:59 (emailed).",
+    subtitle: "Made when you ask (any period) and when focus ends. Download any of them as a file.",
+    downloadTxt: "Text file", downloadDocx: "Word",
     new: "New summary", create: "Create", creating: "Writing…",
     held: "What I missed (Regular only)", all: "Everything (incl. my replies)",
     regenerate: "Regenerate", email: "Email me", copy: "Copy", copied: "Copied",

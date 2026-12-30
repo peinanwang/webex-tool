@@ -299,12 +299,15 @@ def mark_message(message_id: str, label: Literal["correct", "should_be_high", "s
 
 @tool
 def summarize(start: str = "", end: str = "", scope: Literal["held", "all"] = "held") -> dict:
-    """Write and save a summary. scope 'held' = only regular messages ("what did I miss?");
-    'all' = everything incl. high messages and my replies ("what happened?"). start / end: local
-    dates like '2026-10-26'; both empty = today so far. Example: "summarize Monday to Wednesday"."""
+    """Write and save a summary (it comes with links to download it as a text or Word file).
+    scope 'held' = only regular messages ("what did I miss?"); 'all' = everything incl. high messages and
+    my replies ("what happened?"). start / end: local dates like '2026-10-26' or '2026-10-26T14:00';
+    both empty = today so far. Example: "what happened Monday to Wednesday?" -> summarize(start, end, "all")."""
     start_dt, end_dt = _period(start, end)
     row = summary.generate(start_dt, end_dt, scope, "on_demand")
-    return result(row["markdown"], summary.summary_view(row), [summary.summary_card(row)])
+    view = summary.summary_view(row)
+    return result(render("chat/summary_ready.md", summary=row["markdown"], downloads=view["downloads"]),
+                  view, [summary.summary_card(row)])
 
 
 @tool
@@ -322,7 +325,9 @@ def get_summary(summary_id: int) -> dict:
     row = db.get_summary(summary_id)
     if not row:
         raise ToolError(f"There's no summary #{summary_id}.")
-    return result(row["markdown"], summary.summary_view(row), [summary.summary_card(row)])
+    view = summary.summary_view(row)
+    return result(render("chat/summary_ready.md", summary=row["markdown"], downloads=view["downloads"]),
+                  view, [summary.summary_card(row)])
 
 
 @tool

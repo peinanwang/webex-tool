@@ -24,7 +24,7 @@ export interface Status {
 }
 export interface Accuracy { reviewed: number; correct: number; accuracy: number | null }
 export interface TriageStats { total: number; high: number; regular: number; needs_review: number; overall: Accuracy; rules: Accuracy; ai: Accuracy; defaults: Accuracy; period: string }
-export interface Summary { id: number; kind: string; kind_label: string; scope: string; period: string; markdown: string; created: string; delivered_at: string | null; delivered_to: string | null }
+export interface Summary { id: number; kind: string; kind_label: string; scope: string; period: string; markdown: string; created: string; delivered_at: string | null; delivered_to: string | null; downloads?: { txt: string; docx: string } }
 export interface TemplateItem { name: string; group: string; description: string }
 export interface TemplateInfo { name: string; text: string; description: string; placeholders: { name: string; meaning: string }[]; sample: Record<string, unknown>; has_default: boolean }
 export interface Contact { email: string; name: string | null; messages: number }

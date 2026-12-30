@@ -86,3 +86,12 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 ### D-17 · 2026-12-30 · Active
 **No local models (Ollama). The LLM is always a remote OpenAI-compatible endpoint:** the OpenAI API directly for development, an OpenAI-compatible gateway elsewhere, set with `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `LLM_MODEL`.
 *Why:* small local models handled tool calling poorly in a trial, and local models may not be allowed where the app runs. The Ollama code was reverted (commit ecef99a).
+
+### D-18 · 2026-12-30 · Active
+**Keyword-first: no AI reads incoming messages by default. The AI runs only when the user talks to the assistant.** `AI_TRIAGE` and `EOD_ENABLED` default to off.
+- Rules (sender, space, keyword, @mention) decide every message. A keyword rule may list alternatives; Latin terms match whole words.
+- The AI helps *set up* rules: a topic becomes keywords once; the focus profile becomes a proposal of keyword groups, people, and spaces that the user confirms.
+- Summaries are made when the user asks (any period) and when focus mode ends, not on a daily schedule; each can be downloaded as `.txt` or Word.
+- Search (next): the AI decides what to search, local full-text search finds it (see the 2026-12-30 discussion).
+*Why:* per-message AI is the main cost at enterprise scale and sends every message to the LLM; keywords are free, instant, private, and predictable. A daily summary per user is a fixed cost nobody asked for.
+*Trade-off:* keywords miss messages phrased in ways nobody listed. Mitigations: the AI proposes many variants (both languages), the user can add words, and `AI_TRIAGE=on` brings back per-message AI where cost allows.

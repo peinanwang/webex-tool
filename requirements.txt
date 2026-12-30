@@ -9,4 +9,5 @@ jinja2
 pyyaml
 apscheduler
 markdown
+python-docx
 win11toast; sys_platform == "win32"

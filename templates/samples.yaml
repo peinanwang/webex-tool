@@ -45,6 +45,7 @@ chat/focus_off_summary.md:
   summary: "## While you were focused · Mon Oct 26, 13:00–15:10\n2 high priority · 14 regular\n\n**The release moved to Friday.**"
   summary_id: 7
   link: http://localhost:8000/#/summaries?id=7
+  downloads: {txt: "http://localhost:8000/api/summaries/4/download?format=txt", docx: "http://localhost:8000/api/summaries/4/download?format=docx"}
 
 chat/eod_posted.md:
   day: Mon Oct 26
@@ -273,3 +274,7 @@ prompts/explain_profile.md:
     - {category: high, match_type: mention, value: ""}
   examples:
     - {sender: Carol Diaz, space: Team Chat, text: "anyone up for lunch?", label: regular}
+
+chat/summary_ready.md:
+  summary: "## Summary · Mon Oct 26, 09:00–17:30\n3 high priority · 12 regular\n\n**Release moved to Thursday.**"
+  downloads: {txt: "http://localhost:8000/api/summaries/4/download?format=txt", docx: "http://localhost:8000/api/summaries/4/download?format=docx"}

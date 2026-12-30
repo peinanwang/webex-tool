@@ -87,7 +87,7 @@ flowchart LR
 | Tools | `shared/tools.py` | The single registry (see §7) |
 | Summaries | `shared/summary.py` | LLM writes JSON (`templates/prompts/summarize.md`), `templates/summary/summary.md` renders it |
 | Email | `shared/emailer.py` | `send()` → outbox backend: `.eml` + `.html` in `data/outbox/` |
-| Scheduler | `listener/scheduler.py` | APScheduler: end-of-day summary at `EOD_TIME`; `catch_up()` at start for missed days (max 3) |
+| Scheduler | `listener/scheduler.py` | APScheduler: end-of-day summary at `EOD_TIME` (only if `EOD_ENABLED=on`, default off); `catch_up()` at start for missed days (max 3); retention job |
 | Assistant space | `shared/assistant_space.py` | Find the space by `ASSISTANT_SPACE_TITLE`; post with the header template; record ids in `app_posts` |
 | Webex client | `shared/webex_client.py` | httpx wrapper: auth header, auto refresh of OAuth tokens, 429 handling, `post_lock` |
 | Templates | `shared/templates.py` | Sandboxed Jinja2; reads `TEMPLATES_DIR` on each render (edits apply without restart) |
@@ -111,7 +111,7 @@ flowchart LR
 6. everyone else → triage:
      a. enabled rules that match → highest category wins (high > regular; ties → oldest rule)
      b. no rule, A @mentioned (or @all)  → high   (reason "default:mention")
-     c. AI_TRIAGE=on                     → AI decides with reason "ai: …" (topic rules judged here)
+     c. AI_TRIAGE=on (default off, D-18) → AI decides with reason "ai: …" (legacy topic rules judged here)
      d. otherwise                        → regular (reason "default")
    store row (category, reason, decided_by, focus_on)
 7. category=high AND focus on         → notify (assistant space post + desktop), set notified_at
@@ -126,7 +126,7 @@ Rules always beat defaults and AI: a `regular` space rule silences @mentions the
 |---|---|---|
 | `kv` | Settings and state | OAuth tokens + refresh token, A's personId, per-room poll cursors, focus on/off, focus profile, assistant space id, webhook id |
 | `messages` | Every message seen (not the assistant space) | `id` (Webex id = dedupe key), `room_id/title/type`, `person_id/email/name`, `text`, `created` (Webex UTC string, compares as text), `mentioned_me`, `category` (`high`/`regular`/`self`), `reason`, `decided_by` (`rule`/`default`/`ai`/`self`), `focus_on`, `notified_at`, `feedback` (`correct`/`should_be_high`/`should_be_regular`) |
-| `rules` | A's rules | `category` (`high`/`regular`), `match_type` (`sender`/`space`/`keyword`/`mention`/`topic`), `value`, `enabled` |
+| `rules` | A's rules | `category` (`high`/`regular`), `match_type` (`sender`/`space`/`keyword`/`mention`/`topic`), `value` (keyword rules: alternatives separated by `,` `，` `、` `|`), `enabled`, `label` (readable name, e.g. the topic), `source` (`''` user / `profile`) |
 | `focus_sessions` | Each focus on→off stretch | `started_at`, `ended_at` (NULL while running), `summary_id` |
 | `app_posts` | Ids of every message we posted as A | `webex_message_id` |
 | `chat_messages` | The assistant conversation (shared by Webex space and UI) | `role` (`user`/`assistant`/`notice`), `text`, `source` (`webex`/`ui`/`system`), `cards_json` |
@@ -136,14 +136,16 @@ Rules always beat defaults and AI: a `regular` space rule silences @mentions the
 
 Defined once in `shared/tools.py` with `@tool`; used by the agent (as OpenAI tool specs), the MCP server, and the UI API. Each returns `{"data": …, "display": <rendered template>}` (plus optional UI `cards`). Descriptions are short with an example, for weaker models.
 
-Focus: `get_focus_status`, `set_focus_mode` · Rules: `list_rules`, `add_rule`, `set_rule_enabled`, `delete_rule` (needs `confirm`), `test_rule` · Watches (high keyword/topic rules): `list_watches`, `watch`, `unwatch` · Lookup: `find_contacts`, `find_spaces`, `search_messages` · Triage: `get_triage_stats`, `mark_message` · Summaries: `summarize`, `list_summaries`, `get_summary`, `email_summary` · Profile: `get_focus_profile`, `set_focus_profile`, `explain_focus_profile`.
+Focus: `get_focus_status`, `set_focus_mode` · Rules: `list_rules`, `add_rule`, `set_rule_enabled`, `delete_rule` (needs `confirm`), `test_rule` · Watches (high keyword/topic rules): `list_watches`, `watch`, `unwatch` · Lookup: `find_contacts`, `find_spaces`, `search_messages` · Triage: `get_triage_stats`, `mark_message` · Summaries: `summarize`, `list_summaries`, `get_summary`, `email_summary` · Profile: `get_focus_profile`, `set_focus_profile` (saves the text and proposes rules), `apply_focus_profile` (saves the proposal), `explain_focus_profile`.
 
-Slash commands (no LLM): `/focus` `/mode [on|off]`, `/rules`, `/rule on|off|delete N`, `/watch [word]`, `/unwatch word`, `/topic subject`, `/profile [text|explain]`, `/summary`, `/help`. Full catalog: [ai-tools.md](ai-tools.md).
+Slash commands (no LLM): `/focus` `/mode [on|off]`, `/rules`, `/rule on|off|delete N`, `/watch [word]`, `/unwatch word`, `/topic subject`, `/profile [text|explain|apply]`, `/summary`, `/help`. Full catalog: [ai-tools.md](ai-tools.md).
 
 ## 8. AI pieces
 
 - **Agent loop** (`shared/agent.py`): system prompt from `templates/prompts/assistant.md` → `llm.chat()` with tool specs → run each tool call → feed results back → repeat until a text answer (bounded). The final answer passes through `templates/chat/answer.md`.
-- **AI triage** (`shared/triage_ai.py`): inputs are A's **focus profile** (plain-language "what matters to me"), A's past **corrections** as examples, and **topic rules**. Output via `llm.extract()`: `{category, reason}`. `TRIAGE_MODEL` can be a smaller model.
+- **Keywords from plain language** (`shared/profile_rules.py`, prompt `templates/prompts/keywords.md`): a topic becomes one keyword rule with many alternatives and a `label`; the focus profile becomes a proposal `{groups[{label, keywords}], people[{name, email}], spaces[{name, title}]}` kept in `kv` (`profile_pending`) until A confirms; then it replaces all `source='profile'` rules. Names are resolved against people and spaces already seen in `messages`. One AI call at set-up; matching is in `shared/rules.py` with no AI (decision D-18).
+- **Summary files** (`shared/export.py`): the summary Markdown as plain text or `.docx` (python-docx), served by `GET /api/summaries/{id}/download?format=txt|md|docx`.
+- **AI triage** (optional, `AI_TRIAGE=on`; `shared/triage_ai.py`): inputs are A's **focus profile** (plain-language "what matters to me"), A's past **corrections** as examples, and **topic rules**. Output via `llm.extract()`: `{category, reason}`. `TRIAGE_MODEL` can be a smaller model.
 - **Summaries**: `llm.extract()` returns structured JSON; the template owns the layout.
 - **Evaluation**: `scripts/eval_triage.py` (accuracy vs. A's feedback), `scripts/eval_assistant.py` (which tools the model picks for ~30 phrases), `scripts/send_test_messages.py` (sends the messy cases in `scripts/test_messages.yaml` as B and C with their personal access tokens, then reads A's DB by message id and reports captured / category / expected; Webex message ids are the same for every member of a space).
 
