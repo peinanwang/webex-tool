@@ -89,6 +89,10 @@ Tip: keep three windows side by side: Webex as **A**, the Webex Focus web page (
 
 ---
 
+### Automated run with test accounts (optional)
+
+Instead of typing as B and C by hand: put B's and C's personal access tokens in `.env` (`TEST_TOKEN_B`, `TEST_TOKEN_C`), create a group space with A, B, and C (`TEST_GROUP_SPACE`, default "Focus Test"), start the app, then run `python -m scripts.send_test_messages`. It sends the messy cases in `scripts/test_messages.yaml` (typos, mixed languages, emoji, fake "URGENT", buried asks, prompt injection, @mentions) and prints, per message, whether the app captured it and whether the category matches. `--dry-run` lists the cases first.
+
 ## 1. First look
 
 | #   | Do                                         | You should see                                                                                                                                                     |
@@ -117,6 +121,8 @@ Tip: keep three windows side by side: Webex as **A**, the Webex Focus web page (
 ---
 
 ## 3. Before any rules: defaults + AI (focus ON)
+
+> Since D-18 (2026-12-30) AI triage is **off by default**. This section needs `AI_TRIAGE=on` in `.env`. With it off, messages without a rule or @mention are simply Regular; set up keywords with `/profile <what's urgent to you>` then `/profile apply`, or `/topic <subject>`.
 
 No rules yet, so B is not special: the AI judges B like anyone else.
 
@@ -486,7 +492,7 @@ Run it any time after section 5, in the **Webex Assistant** space or the web pag
 | Login: "invalid_scope"                                                         | `WEBEX_SCOPES` asks for something not ticked on the integration (0.2)                                           |
 | "Not logged in. Run: python -m scripts.login"                                  | Run it (as A)                                                                                                   |
 | No desktop notification, but the 🔔 post shows up in the Webex Assistant space | macOS notification permission for Script Editor (0.3), or Focus/Do Not Disturb is on                            |
-| Nothing arrives at all; top bar dot is red "Not polling"                       | Network/proxy. On the company network set`HTTPS_PROXY` and `SSL_CERT_FILE` in `.env`                            |
+| Nothing arrives at all; top bar dot is red "Not polling"                       | Network/proxy. On a corporate network set`HTTPS_PROXY` and `SSL_CERT_FILE` in `.env`                            |
 | Every unmatched message is "default", never "ai: …"                            | `OPENAI_API_KEY` missing or `AI_TRIAGE=off`. The startup line shows "AI triage: off"                            |
 | "notify me when B writes" → "I couldn't find anyone…"                          | B hasn't messaged A since the reset. Have B send anything first, or give the email:`notify me when b@… writes`  |
 | An @mention didn't alert                                                       | A Regular rule for that space matched (5.6). Add`always notify me when I'm mentioned`                           |

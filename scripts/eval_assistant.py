@@ -1,7 +1,7 @@
 """Check which tools the AI picks for plain-English requests, against a throwaway copy of the database.
 
     python -m scripts.eval_assistant
-    LLM_MODEL=<a smaller model> python -m scripts.eval_assistant   # mimic the company gateway
+    LLM_MODEL=<a smaller model> python -m scripts.eval_assistant   # mimic a weaker gateway model
 
 Covers every tool in shared/tools.py with the same phrases as docs/VERIFY.md (Appendix A).
 Nothing is posted to Webex, your real data isn't changed, and "emails" go to a temp folder.

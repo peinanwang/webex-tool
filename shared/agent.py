@@ -63,6 +63,8 @@ def _slash_profile(arg: str):
         return _out(tools.call("get_focus_profile"))
     if arg.lower() == "explain":
         return _out(tools.call("explain_focus_profile"))
+    if arg.lower() == "apply":
+        return _out(tools.call("apply_focus_profile"))
     return _out(tools.call("set_focus_profile", {"text": arg}))  # saved exactly as typed
 
 

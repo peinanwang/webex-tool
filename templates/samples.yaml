@@ -45,6 +45,7 @@ chat/focus_off_summary.md:
   summary: "## While you were focused · Mon Oct 26, 13:00–15:10\n2 high priority · 14 regular\n\n**The release moved to Friday.**"
   summary_id: 7
   link: http://localhost:8000/#/summaries?id=7
+  downloads: {txt: "http://localhost:8000/api/summaries/4/download?format=txt", docx: "http://localhost:8000/api/summaries/4/download?format=docx"}
 
 chat/eod_posted.md:
   day: Mon Oct 26
@@ -133,7 +134,10 @@ chat/focus_profile.md:
     - {id: 2, value: outage, category: high, enabled: true}
     - {id: 3, value: urgent, category: high, enabled: false}
   topics:
-    - {id: 5, value: the Q3 launch, category: high, enabled: true}
+    - {id: 5, value: "q3 launch, launch date", name: the Q3 launch, category: high, enabled: true}
+  profile_rules:
+    - {id: 7, category: high, match_type: keyword, value: "outage, prod down, 宕机", name: outages, many: true, enabled: true}
+  pending: null
   corrections: 7
 
 chat/answer.md:
@@ -231,11 +235,33 @@ chat/watch_list.md:
     - {id: 2, value: outage, category: high, enabled: true}
     - {id: 4, value: lunch, category: regular, enabled: false}
   topics:
-    - {id: 5, value: the Q3 launch, category: high, enabled: true}
+    - {id: 5, value: "q3 launch, launch date", name: the Q3 launch, category: high, enabled: true}
 
 chat/watch_added.md:
-  rule: {id: 6, match_type: keyword, value: outage, category: high, enabled: true}
+  rule: {id: 6, match_type: keyword, value: "q3 launch, launch date, q3发布", name: the Q3 launch, many: true, category: high, enabled: true}
   already: false
+
+chat/profile_proposal.md:
+  profile: Outages and anything from Bob are urgent; social chat isn't.
+  proposed: true
+  pending:
+    groups:
+      - {label: outages, keywords: [outage, prod down, 宕机, 挂了, sev1]}
+    people:
+      - {name: Bob, email: bob@example.com}
+      - {name: Dana, email: ""}
+    spaces:
+      - {name: release, title: Release Team}
+  profile_rules:
+    - {id: 3, category: high, match_type: keyword, value: "outage, down", name: outages, many: true, enabled: true}
+
+chat/profile_applied.md:
+  rules:
+    - {id: 7, category: high, match_type: keyword, value: "outage, prod down, 宕机", name: outages, many: true, enabled: true}
+    - {id: 8, category: high, match_type: sender, value: bob@example.com, name: Bob, many: false, enabled: true}
+
+prompts/keywords.md:
+  kind: profile
 
 chat/watch_removed.md:
   rules:
@@ -248,3 +274,7 @@ prompts/explain_profile.md:
     - {category: high, match_type: mention, value: ""}
   examples:
     - {sender: Carol Diaz, space: Team Chat, text: "anyone up for lunch?", label: regular}
+
+chat/summary_ready.md:
+  summary: "## Summary · Mon Oct 26, 09:00–17:30\n3 high priority · 12 regular\n\n**Release moved to Thursday.**"
+  downloads: {txt: "http://localhost:8000/api/summaries/4/download?format=txt", docx: "http://localhost:8000/api/summaries/4/download?format=docx"}

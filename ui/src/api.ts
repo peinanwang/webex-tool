@@ -8,7 +8,9 @@ export interface Message {
   is_direct: boolean; text: string; category: Category; reason: string; decided_by: "rule" | "default" | "ai" | "self";
   mentioned_me: boolean; focus_on: boolean; notified: boolean; feedback: Feedback;
 }
-export interface Rule { id: number; category: "high" | "regular"; match_type: string; value: string; enabled: boolean; label: string }
+export interface Rule { id: number; category: "high" | "regular"; match_type: string; value: string; enabled: boolean; label: string; name?: string; source?: string }
+export interface ProfileProposal { groups: { label: string; keywords: string[] }[]; people: { name: string; email: string }[]; spaces: { name: string; title: string }[] }
+export interface ProfileData { profile: string; ai_triage_on: boolean; pending: ProfileProposal | null; profile_rules: Rule[]; proposed?: boolean }
 export interface Card {
   type: "rule" | "message" | "summary"; id: number | string;
   [key: string]: unknown;
@@ -22,7 +24,7 @@ export interface Status {
 }
 export interface Accuracy { reviewed: number; correct: number; accuracy: number | null }
 export interface TriageStats { total: number; high: number; regular: number; needs_review: number; overall: Accuracy; rules: Accuracy; ai: Accuracy; defaults: Accuracy; period: string }
-export interface Summary { id: number; kind: string; kind_label: string; scope: string; period: string; markdown: string; created: string; delivered_at: string | null; delivered_to: string | null }
+export interface Summary { id: number; kind: string; kind_label: string; scope: string; period: string; markdown: string; created: string; delivered_at: string | null; delivered_to: string | null; downloads?: { txt: string; docx: string } }
 export interface TemplateItem { name: string; group: string; description: string }
 export interface TemplateInfo { name: string; text: string; description: string; placeholders: { name: string; meaning: string }[]; sample: Record<string, unknown>; has_default: boolean }
 export interface Contact { email: string; name: string | null; messages: number }
@@ -68,8 +70,9 @@ export const api = {
   previewRule: (r: { category: string; match_type: string; value: string }) => request<Preview>("POST", "/rules/preview", r),
   contacts: (q: string) => request<Contact[]>("GET", `/contacts${qs({ q })}`),
   spaces: (q: string) => request<Space[]>("GET", `/spaces${qs({ q })}`),
-  profile: () => request<{ profile: string; ai_triage_on: boolean }>("GET", "/focus-profile"),
-  setProfile: (text: string) => request<{ profile: string }>("PUT", "/focus-profile", { text }),
+  profile: () => request<ProfileData>("GET", "/focus-profile"),
+  setProfile: (text: string) => request<ProfileData>("PUT", "/focus-profile", { text }),
+  applyProfile: () => request<Rule[]>("POST", "/focus-profile/apply"),
 
   chat: () => request<ChatTurn[]>("GET", "/chat"),
   send: (text: string) => request<ChatTurn>("POST", "/chat", { text }),

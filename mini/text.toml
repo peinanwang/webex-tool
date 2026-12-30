@@ -1,0 +1,95 @@
+# Every word the minimal version shows, and every prompt it sends to the AI.
+# Edit freely: the file is re-read each time, so changes apply to the next message.
+# Words in {curly braces} are filled in by the program: keep them exactly as they are.
+
+[chat]
+# Wrappers for everything posted in the assistant space. All posts are sent as you, so this
+# first line is what tells the app's posts apart from your own messages.
+reply_post = """🤖 **Webex Assistant**
+{body}"""
+alert_post = """🔔 **Webex Assistant**
+{body}"""
+
+# A High priority message while focus is on. {sender} {space} {text} {reason}
+alert = """**{sender}** in **{space}**
+> {text}
+
+_Why: {reason}_"""
+
+help = """Commands:
+- `/focus` · `/focus on` · `/focus off` — focus mode (alerts only while it's on)
+- `/rules` — list your rules
+- `/high sender bob@example.com` — always alert for this person
+- `/high keyword outage` — alert when a message contains this word
+- `/high space Release` — alert for spaces whose name contains this
+- `/high mention` — alert when you're @mentioned, even in a Regular space
+- `/regular space Social` — never alert for this (works with every type above)
+- `/delete 3` — delete rule #3
+- `/summary` — what you missed today · `/summary all` — everything today
+
+Anything else is a question about today's messages, e.g. "what did Bob ask me?" (needs the AI)."""
+
+focus_on = "Focus is **on**. I'll only alert you for High priority messages."
+focus_off = "Focus is **off**. Here's what came in while you were focused:"
+# {since}: when focus was turned on (UTC)
+focus_status_on = "Focus is **on** (since {since} UTC)."
+focus_status_off = "Focus is **off**. Type `/focus on` to start."
+
+rules_empty = "No rules yet. With no rules, @mentions are High and the AI (if set up) judges the rest; everything else is Regular. Type /help to add one."
+rules_header = "Your rules (High beats Regular; for ties the older rule wins):"
+# {id} {label} {match_type} {value}
+rule_line = "- #{id} {label}: {match_type} {value}"
+rule_added = "Added rule #{id}: {label} for {match_type} {value}"
+rule_deleted = "Deleted rule #{id}."
+rule_not_found = "There's no rule #{id}. Type /rules to see them."
+rule_usage = "Try: `/high keyword outage`, `/high sender bob@example.com`, `/high space Release`, `/high mention`, `/delete 3`."
+
+period_today = "today"
+period_focus = "this focus session"
+# Plain list, used when the AI isn't set up. {period} {count}
+summary_header = "**Messages: {count}** ({period}):"
+summary_line = "- **{sender}** in {space}: {text}"
+summary_empty = "Nothing to summarize for {period}."
+
+no_ai = "The AI isn't set up (no LLM_API_KEY), so I only understand commands. Type /help."
+ai_error = "The AI didn't answer ({error}). Commands still work: type /help."
+unknown_command = "I don't know `{command}`. Type /help."
+
+[labels]
+high = "🔔 High"
+regular = "Regular"
+self = "You"
+
+[notify]
+# The desktop notification. {sender} {space} {text}
+title = "{sender} · {space}"
+body = "{text}"
+
+[console]
+started = 'Webex Focus (minimal) is running as {name}. Focus is {focus}. Chat in the "{space}" space (type /help there). Ctrl+C to stop.'
+no_space = 'No space named "{title}". In Webex, create a space with exactly that name (only you in it), then start again.'
+token_problem = "Webex rejected the token (missing, expired, or wrong). Personal access tokens last about 12 hours: copy a new one from developer.webex.com into mini/.env and start again."
+stopped = "Stopped."
+
+[prompts]
+# What counts as urgent. Used inside the triage prompt below.
+profile = "Urgent: production incidents and outages, direct questions or requests addressed to me, anything with a deadline today, messages from my manager. Not urgent: social chat, FYIs, newsletters, general announcements."
+
+triage = """You sort chat messages for a busy person who is focusing on deep work.
+high = worth interrupting them now. regular = it can wait for a summary later.
+What matters to them: {profile}
+Reply with exactly one line, in one of these two forms:
+high: <reason in at most 8 words>
+regular: <reason in at most 8 words>"""
+
+triage_message = """From: {sender}
+Space: {space}
+Message: {text}"""
+
+summary = """Summarize these chat messages for someone who was busy.
+Start with anything that needs their action or reply. Then group the rest by space.
+Use short bullet points (at most 12). Use only what is in the messages; don't invent anything."""
+
+ask = """You answer the user's question about their Webex messages from today (listed after the ---).
+Use only those messages. If they don't contain the answer, say so.
+Say who said it and in which space. Keep it short."""

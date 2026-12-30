@@ -79,6 +79,8 @@ export function SummariesTab({ selectedId }: { selectedId?: number }) {
               <div className="mb-4 flex flex-wrap items-center gap-2">
                 <Button disabled={!!busy} onClick={() => act("regen", () => api.regenerate(current.id))}>↻ {busy === "regen" ? copy.summaries.creating : copy.summaries.regenerate}</Button>
                 <Button disabled={!!busy} onClick={() => act("email", () => api.email(current.id))}>✉️ {copy.summaries.email}</Button>
+                <a className="rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-black/5" href={`/api/summaries/${current.id}/download?format=txt`} download>⬇️ {copy.summaries.downloadTxt}</a>
+                <a className="rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-black/5" href={`/api/summaries/${current.id}/download?format=docx`} download>⬇️ {copy.summaries.downloadDocx}</a>
                 <Button onClick={async () => { await navigator.clipboard.writeText(current.markdown); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
                   {copied ? copy.summaries.copied : copy.summaries.copy}
                 </Button>

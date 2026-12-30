@@ -8,6 +8,8 @@ DESKTOP_NOTIFIER picks the backend (`auto` chooses by operating system):
                      notification opens a link (the message in the Webex Focus UI).
 - osascript          macOS, built in. Shows up under "Script Editor" in System Settings → Notifications.
 - windows            Windows toast via the `win11toast` package.
+- electron           The desktop app (desktop/) shows it: we publish a `desktop_alert` event on the
+                     live-updates stream (/api/events) and the app turns it into a native notification.
 - off                Log only (tests, CI).
 
 Message text comes from other people, so it is always passed as a separate argument, never pasted
@@ -62,7 +64,10 @@ def show(title: str, body: str, open_url: str | None = None) -> bool:
             log(f"[warn] terminal-notifier failed ({reason}). Allow it in System Settings → Notifications → "
                 "terminal-notifier. Using osascript for now.")
             kind = "osascript"
-        if kind == "osascript":
+        if kind == "electron":
+            from shared import events  # the desktop app listens on /api/events and shows the alert
+            events.publish("desktop_alert", {"title": title, "body": body, "url": open_url or ""})
+        elif kind == "osascript":
             subprocess.run(["osascript", *_APPLESCRIPT, title, body], check=True, timeout=10, capture_output=True)
         elif kind == "windows":
             from win11toast import notify  # installed only on Windows (see requirements.txt)

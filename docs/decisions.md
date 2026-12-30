@@ -1,0 +1,97 @@
+# Decisions
+
+One numbered entry per decision. Newest at the bottom. Never edit the meaning of an old entry: if a decision changes, add a new entry and mark the old one **Superseded by D-n**.
+
+Format: `D-n · date · status` — the decision, then *Why* and (if useful) *Alternatives*.
+
+## Open questions
+
+Questions nobody can answer yet. When one is answered, remove it here and add a decision below.
+
+- **Q1** Is a vendor AI assistant (Cisco's built-in Webex AI Assistant) available to the target users, and which features does it already cover? Avoid building what it already does. *(2026-12-16)*
+- **Q2** Can one organization-wide Webex integration be approved by the org admin (Control Hub), with which scopes? Does it support PKCE login for a desktop app? *(2026-12-16)*
+- **Q3** What do compliance rules require for messages cached on a laptop: encryption, retention period, legal hold / e-discovery? *(2026-12-16)*
+- **Q4** Does the Webex JS SDK WebSocket (`webex.messages.listen()`) connect through a corporate proxy with TLS inspection? Is there a limit on SDK "devices" per user? *(2026-12-16)*
+- **Q5** How is a desktop app distributed and approved in an enterprise (software center / MDM, code signing, security review)? *(2026-12-16)*
+- **Q6** Is polling at 2 s safe from HTTP 429 over a full day? *(2026-10-25)*
+- **Q7** May chat message content be sent to the approved LLM gateway, and under what conditions (data classes allowed, spaces excluded, redaction, logging, who reviews)? Applies to AI triage, summaries, and AI search alike. *(2026-12-30)*
+
+## Log
+
+### D-1 · 2026-10-21 · Active
+**Build our own MCP server instead of using Webex's hosted one.**
+*Why:* full control over tools and the demo; works on personal accounts. See [webex-mcp-analysis.md](webex-mcp-analysis.md).
+
+### D-2 · 2026-10-25 · Active
+**Polling is the default way to get messages; webhook only for home use.**
+*Why:* a laptop on a restricted corporate network has no public URL, so webhooks (and tunnels like ngrok) can't reach it. Polling only makes outgoing requests.
+*Note:* for a production desktop app, see D-12.
+
+### D-3 · 2026-10-25 · Active
+**No bot. Everything goes through the user's own integration login; alerts are posted as the user into a private "Webex Assistant" space, plus a desktop notification.**
+*Why:* bots can be blocked by org policy, and Webex never notifies you about your own posts, so the desktop notification is the real alert and the space is the record.
+
+### D-4 · 2026-10-25 · Active
+**Two categories: `high` (notify now) and `regular` (held for a summary); `self` for the user's own messages. Precedence high > regular; rules always beat defaults and AI.**
+*Why:* simple to explain; missing an urgent message costs more than one extra ping.
+
+### D-5 · 2026-10-25 · Active
+**All user-facing text and every LLM prompt lives in `templates/`.**
+*Why:* a non-technical teammate must be able to change the wording without touching code.
+
+### D-6 · 2026-10-25 · Active
+**One LLM adapter (`shared/llm.py`) using OpenAI Chat Completions + `tools`, with a configurable base URL; built to work on weaker models.**
+*Why:* the most widely supported API shape, so any OpenAI-compatible gateway can be plugged in. No agent framework, so the loop stays readable.
+
+### D-7 · 2026-10-25 · Active
+**Email is mocked as an outbox folder (`data/outbox/*.eml` + `.html`).**
+*Why:* real delivery (SMTP / Microsoft Graph) depends on the environment; it goes behind `shared/emailer.send()` later.
+
+### D-8 · 2026-10-25 · Active
+**One tool registry (`shared/tools.py`) shared by the in-app agent, the MCP server, and the UI API.**
+*Why:* no duplicated logic; every tool returns `{"data", "display"}`.
+
+### D-9 · 2026-10-26 · Active
+**Start with no rules.** @mentions are High by default and AI triage decides the rest; the user creates rules by chatting or in the UI.
+
+### D-10 · 2026-10-26 · Active
+**The assistant space is created by the user by hand and found by title (`ASSISTANT_SPACE_TITLE`); the server never creates spaces. Every server post carries a template header.**
+
+### D-11 · 2026-10-26 · Active
+**macOS desktop alerts use `osascript`** (terminal-notifier is blocked by recent macOS). Windows uses `win11toast`.
+
+### D-12 · 2026-12-16 · Proposed (direction, not built)
+**Production direction: a per-user desktop app, not a central server.** Each user installs an app (Electron is the lead candidate) that logs in with one org-wide Webex integration, receives messages over the Webex JS SDK **WebSocket**, catches up over REST after downtime, stores data in a **local encrypted** database with a retention limit, and calls an approved LLM gateway.
+*Why:* answers the main compliance worry (no central store of everyone's messages; each person only keeps what they can already see, on their own device). WebSocket is outbound-only like polling but real-time and cheap at scale.
+*Alternatives:* webhook + central relay server (needs an internet-facing endpoint and still sees metadata); central server with a database (the compliance problem); Webex Embedded App (needs a hosted HTTPS server, can't reach a local database).
+*Scope:* the POC keeps polling. Details: [discussions/2026-12-16-production-direction.md](discussions/2026-12-16-production-direction.md).
+
+### D-13 · 2026-12-16 · Active
+**LLM data-handling concerns are parked for now.** Assume an approved LLM gateway exists; revisit later.
+
+### D-14 · 2026-12-16 · Active
+**Docs are the project's memory across sessions and surfaces.** Rules in [README.md](README.md): discussions in `discussions/`, decisions here, concepts in `learn/`, the full system in `architecture.md`. The repo is public: never name the employer or any real organization (a hackathon origin may be mentioned).
+
+### D-15 · 2026-12-16 · Active
+**Add a minimal version in `mini/`: standard library only, personal access token, slash commands, optional AI.**
+*Why:* a version that runs anywhere Python 3.11 runs (no package installs, works behind a proxy with a CA bundle), small enough to read in one sitting and to rebuild from. The full app stays the reference design.
+*Trade-offs:* the token expires after ~12 h; no UI, no natural-language rule changes; wording in `mini/text.toml` (TOML, not Jinja) to avoid a dependency.
+
+### D-16 · 2026-12-30 · Active
+**First step toward D-12: an Electron desktop app (`desktop/`) that wraps the existing Python app as a sidecar.** Messages stay in local SQLite; only AI calls go to the remote LLM. Alerts become native notifications from the app (`DESKTOP_NOTIFIER=electron` → `desktop_alert` SSE event). New `RETENTION_DAYS` setting bounds storage.
+*Why:* proves the "everything local, LLM remote" shape quickly with no rewrite: the UI, triage, and tools are reused as-is. Storage is not a problem: about 0.8 KB per message, roughly 100 MB a year for a busy user, less with retention.
+*Alternatives:* rewrite the backend in Node inside Electron (one runtime, easier packaging, but a full rewrite); Tauri (smaller, but Rust and a less familiar stack).
+*Still open:* bundling Python (PyInstaller) or moving to Node; encrypted DB; WebSocket instead of polling; packaging and signing. Details: [discussions/2026-12-30-desktop-prototype.md](discussions/2026-12-30-desktop-prototype.md).
+
+### D-17 · 2026-12-30 · Active
+**No local models (Ollama). The LLM is always a remote OpenAI-compatible endpoint:** the OpenAI API directly for development, an OpenAI-compatible gateway elsewhere, set with `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `LLM_MODEL`.
+*Why:* small local models handled tool calling poorly in a trial, and local models may not be allowed where the app runs. The Ollama code was reverted (commit ecef99a).
+
+### D-18 · 2026-12-30 · Active
+**Keyword-first: no AI reads incoming messages by default. The AI runs only when the user talks to the assistant.** `AI_TRIAGE` and `EOD_ENABLED` default to off.
+- Rules (sender, space, keyword, @mention) decide every message. A keyword rule may list alternatives; Latin terms match whole words.
+- The AI helps *set up* rules: a topic becomes keywords once; the focus profile becomes a proposal of keyword groups, people, and spaces that the user confirms.
+- Summaries are made when the user asks (any period) and when focus mode ends, not on a daily schedule; each can be downloaded as `.txt` or Word.
+- Search (next): the AI decides what to search, local full-text search finds it (see the 2026-12-30 discussion).
+*Why:* per-message AI is the main cost at enterprise scale and sends every message to the LLM; keywords are free, instant, private, and predictable. A daily summary per user is a fixed cost nobody asked for.
+*Trade-off:* keywords miss messages phrased in ways nobody listed. Mitigations: the AI proposes many variants (both languages), the user can add words, and `AI_TRIAGE=on` brings back per-message AI where cost allows.

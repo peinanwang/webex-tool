@@ -2,21 +2,19 @@
 
 ## Context
 
-This repo is a created for testingI have added a commit "Milestone: Before Hackathon". This include all work I have done before the actual hackathon. I tried to set up a bot.
+The v1 milestone commit holds the earlier work (a bot-based setup). A field test on a restricted corporate network then showed:
 
-What I did in hackathon:
-
-- Limitation and walk-around
-- 1. Bot is blocked by company network. But "Webex Integration" is working. So the messahe is relied to integration. Another issue is the integration will not trigger notification. A temporary walkaround is in the python function that rely message, also programmatically send a message/notification to MS_OS
-  2. Since the python server is running locally and we are not able to expose the localhost to public url. So we did not use webhook. I used polling. It pulls every 500ms from webex and save the message to db.
-- I setup a message rely channel that can rely received message through integration.
-- After that, I add a python funtion that use rule to filter. It is vibe-coded so i don't know how specifically it is implemented. But in our demo we can filter message rely using some rules.
-- During the hackathon, my coworker add a LLM. So in the integration chat interface, user can reply in the chat, and the message is sent/captured by our python sever and is treated as "query". Our goal is to allow user to use the Webex integratin to chat with our AI, and it can serve as the user's Webex Assistant. User can use it to:
-  - Ask for summary
-  - Check current rule
-  - Set new focus rule
-  - Turn the focus mode on and off
-- However, the actualy function/tools are not available yet. We just briefly talked about it during the hackathon demo.
+- Limitations and workarounds
+  1. The bot is blocked by the network, but a "Webex Integration" works. So messages are relayed through the integration. The integration does not trigger notifications, so the Python code that relays a message also sends a desktop notification to the OS.
+  2. The Python server runs locally and localhost can't be exposed as a public URL, so webhooks are out. Polling is used instead: it pulls from Webex every 500 ms and saves messages to the DB.
+- A relay channel forwards received messages through the integration.
+- A rule-based filter decides which messages are relayed.
+- An LLM chat was prototyped in the integration space: the user replies in the chat, the Python server captures it and treats it as a "query". Goal: the user chats with our AI through the Webex integration, as their Webex Assistant, to:
+  - Ask for a summary
+  - Check current rules
+  - Set a new focus rule
+  - Turn focus mode on and off
+- The actual functions/tools don't exist yet.
 
 ## Next Steps / Vision
 
@@ -33,6 +31,6 @@ Help me re-vision and restructure this playaround project. Break the new project
 
 Assume i have access to OpenAI API, but i might also use Claude's API.
 
-To all response, the response should be supported by template. So later my coworker (non-technical background) can update it to imporve the user exapreince.
+To all response, the response should be supported by template. So later a non-technical teammate can update it to imporve the user exapreince.
 
 Note

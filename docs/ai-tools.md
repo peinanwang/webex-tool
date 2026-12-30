@@ -1,6 +1,6 @@
 # What the AI assistant can do
 
-A talks to the assistant in plain language, in the Webex **Webex Assistant** space or the UI's **Assistant** tab (same conversation). The assistant is an LLM (OpenAI API; later the company's OpenAI-compatible gateway) with the **tools** below. A tool is a Python function the model can ask us to run. The model picks the tool and fills in its arguments, we run it, and the model writes the answer from the result.
+A talks to the assistant in plain language, in the Webex **Webex Assistant** space or the UI's **Assistant** tab (same conversation). The assistant is an LLM (OpenAI API, or any OpenAI-compatible gateway) with the **tools** below. A tool is a Python function the model can ask us to run. The model picks the tool and fills in its arguments, we run it, and the model writes the answer from the result.
 
 The same tools are exposed to Claude Code / Copilot through the MCP server. That gives us a free test bench before the in-app agent exists (Phase 5), and power users get the same features from their IDE.
 
@@ -51,10 +51,11 @@ Code: `shared/tools.py` (registry), `shared/agent.py` (chat loop), `mcp_server/s
 | Tool | What it does | A might say |
 |---|---|---|
 | `get_focus_profile()` | The focus profile text, watched keywords and topics, and how many corrections the AI has learned from | "What am I paying attention to?" |
-| `set_focus_profile(text)` ✏️ | Replace the focus profile (what's urgent, in A's words; used by AI triage) | "Outages and anything from my manager are urgent; social chat isn't" |
+| `set_focus_profile(text)` ✏️ | Save the focus profile (what's urgent, in A's words) and show the keyword / people / space rules the AI proposes from it. Nothing is saved until `apply_focus_profile` | "Outages and anything from Bob are urgent; social chat isn't" |
+| `apply_focus_profile()` ✏️ | Save the proposed rules (they replace earlier profile rules; A's own rules stay) | "Yes, save them" |
 | `explain_focus_profile()` | The **AI's own reading**: what it will interrupt A for, what can wait, and what it learned from A's corrections | "What do you think is important to me?" |
-| `list_watches()` | Watched keywords (exact text) and topics (judged by AI) | "What words am I watching?" |
-| `watch(text, kind)` ✏️ | Always notify A about a keyword (`kind="keyword"`, exact text) or a subject (`kind="topic"`, AI-judged). Same as a High keyword/topic rule | "Watch for the word outage" · "Keep me posted on the Q3 launch" |
+| `list_watches()` | Watched keywords (whole words) and topics (each a list of keywords) | "What words am I watching?" |
+| `watch(text, kind)` ✏️ | Always notify A about a keyword (`kind="keyword"`, whole word) or a subject (`kind="topic"`: the AI turns it into keywords once). Same as a High keyword rule | "Watch for the word outage" · "Keep me posted on the Q3 launch" |
 | `unwatch(text)` ✏️ | Stop watching that keyword or topic | "Stop watching outage" |
 
 ## Slash commands (no LLM needed)
@@ -66,7 +67,8 @@ These run instantly and deterministically, even if the LLM is down or out of quo
 | `/help` | Lists what the assistant can do (`templates/chat/help.md`) |
 | `/mode` · `/mode on` · `/mode off` | `get_focus_status()` · `set_focus_mode(...)` (`/status` and `/focus on\|off` still work) |
 | `/profile` | `get_focus_profile()`: profile, keywords, topics, corrections |
-| `/profile <your words>` | `set_focus_profile(<your words>)`, saved word for word |
+| `/profile <your words>` | `set_focus_profile(<your words>)`, saved word for word, then shows the proposed rules |
+| `/profile apply` | `apply_focus_profile()` |
 | `/profile explain` | `explain_focus_profile()` (needs the AI; without it, shows the profile as written) |
 | `/watch` · `/watch <word>` · `/unwatch <word>` | `list_watches()` · `watch(word)` · `unwatch(word)` |
 | `/topic <subject>` | `watch(subject, kind="topic")` |

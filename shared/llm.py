@@ -1,4 +1,4 @@
-"""The only module that talks to the LLM (OpenAI API, or later the company's OpenAI-compatible gateway).
+"""The only module that talks to the LLM (OpenAI API, or any OpenAI-compatible gateway).
 
 Two calls:
 - chat(): one step of the assistant's tool-calling loop (see shared/agent.py).
@@ -8,7 +8,7 @@ Two calls:
   don't support newer JSON-schema response formats.
 
 We use Chat Completions + `tools` (the most widely supported API shape), no parallel tool calls,
-and no temperature/max_tokens (some newer models reject them). To switch to the company gateway,
+and no temperature/max_tokens (some newer models reject them). To switch to another gateway,
 set OPENAI_BASE_URL / OPENAI_API_KEY / LLM_MODEL in .env.
 
     python -m shared.llm "say hi"      # smoke test: key, model, proxy, certificates

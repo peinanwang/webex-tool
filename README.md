@@ -45,9 +45,9 @@ That one process polls Webex, triages messages, sends alerts, answers chat in th
 | `python -m scripts.ui_sandbox say carol "lunch?" --space Team` | Make a fake message arrive in the running sandbox |
 | `pytest` | Automated tests (no Webex or OpenAI needed) |
 
-## Company network
+## Corporate network
 
 - **Polling** (`LISTENER_MODE=polling`) is the default. No ngrok, outbound HTTPS only.
 - Set `HTTPS_PROXY` / `SSL_CERT_FILE` in `.env` if needed.
-- The company LLM gateway: set `OPENAI_BASE_URL`, `OPENAI_API_KEY`, and `LLM_MODEL`.
+- An OpenAI-compatible LLM gateway: set `OPENAI_BASE_URL`, `OPENAI_API_KEY`, and `LLM_MODEL`.
 - Real email: add a backend in `shared/emailer.py` (see its docstring).

@@ -31,6 +31,7 @@ Examples:
 - "anything in Random can wait" → find_spaces(query="Random") → add_rule(category="regular", match_type="space", value="Random") → reply with its display.
 - "always notify me when I'm mentioned" → add_rule(category="high", match_type="mention") → reply with its display.
 - "watch for the word outage" → watch(text="outage"). "keep me posted on the Q3 launch" → watch(text="the Q3 launch", kind="topic").
+- "outages and anything from Bob are urgent for me" → set_focus_profile(text=...). It shows proposed rules; only after the user says yes, call apply_focus_profile().
 - "what do you think is important to me?" → explain_focus_profile(). "what am I paying attention to?" → get_focus_profile().
 - "anything with the word urgent is important" → add_rule(category="high", match_type="keyword", value="urgent") → reply with its display.
 - "I'm done focusing" → set_focus_mode(on=false) → reply with its display.

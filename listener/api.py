@@ -15,7 +15,7 @@ import asyncio
 import json
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from listener import assistant, poller
@@ -162,7 +162,12 @@ class ProfileBody(BaseModel):
 
 @router.get("/focus-profile")
 def get_profile():
-    return {"profile": triage_ai.get_profile(), "ai_triage_on": triage_ai.enabled()}
+    return _run("get_focus_profile")["data"]
+
+
+@router.post("/focus-profile/apply")
+def apply_profile():
+    return _run("apply_focus_profile")["data"]
 
 
 @router.put("/focus-profile")
@@ -204,6 +209,28 @@ def get_summary(summary_id: int):
     if not row:
         raise HTTPException(status_code=404, detail="No such summary.")
     return summary.summary_view(row)
+
+
+DOWNLOAD_TYPES = {
+    "txt": "text/plain; charset=utf-8",
+    "md": "text/markdown; charset=utf-8",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
+
+
+@router.get("/summaries/{summary_id}/download")
+def download_summary(summary_id: int, format: str = "txt"):
+    """The summary as a file. Content-Disposition: attachment makes the browser save it instead of showing it."""
+    from shared import export
+    row = db.get_summary(summary_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="No such summary.")
+    if format not in DOWNLOAD_TYPES:
+        raise HTTPException(status_code=400, detail="format must be txt, md, or docx")
+    body = {"txt": export.to_text, "md": lambda m: m, "docx": export.to_docx}[format](row["markdown"])
+    name = f"summary-{summary_id}-{row['period_start'][:10]}.{format}"
+    return Response(content=body, media_type=DOWNLOAD_TYPES[format],
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 class SummaryBody(BaseModel):

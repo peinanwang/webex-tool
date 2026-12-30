@@ -1,0 +1,64 @@
+# Webex Focus — desktop app (prototype)
+
+An Electron app around the existing Python app. Double-click-style experience instead of "run a server, open a browser":
+
+- It **starts the local server for you** (`python -m listener`, as a child process) and stops it when you quit.
+  If a server is already running on port 8000 (you started it in a terminal), it just uses that one.
+- It shows the web UI in its **own window** (Assistant, Triage, Rules, Summaries, Templates).
+- A **tray / menu-bar icon** keeps it running when the window is closed: open the window, turn focus mode on/off, log in to Webex, show the server log, quit.
+- **Alerts are native notifications from the app** (title "Webex Focus"). Clicking one opens that message in the window.
+- If something's missing (UI not built, Python not found, not logged in), the window says what to do, with the server log underneath.
+
+Everything stays on your computer: messages are stored in `data/focus.db` (SQLite) in the project folder. Only the AI calls (triage, summaries, chat) go to the LLM endpoint in `.env`.
+
+## Run it
+
+Do the normal setup first ([../README.md](../README.md): Python packages, `.env`, `python -m scripts.login`). Then:
+
+```bash
+# 1. Build the web UI once (and again after UI changes)
+cd ui && npm install && npm run build && cd ..
+
+# 2. Install and start the desktop app
+cd desktop
+npm install          # downloads Electron (~100 MB, once)
+npm start
+```
+
+Python: the app uses `../.venv` if it exists, otherwise `python3` (`python` on Windows). To use another one:
+`WEBEX_FOCUS_PYTHON=/path/to/python npm start`.
+
+**macOS:** the first alert asks for permission. While running with `npm start`, notifications appear under the name "Electron" in System Settings → Notifications (a packaged app would have its own name).
+**Windows:** works the same; the tray icon is in the notification area (click it to open the window).
+
+### Try it without Webex
+
+```bash
+DESKTOP_NOTIFIER=electron python -m scripts.ui_sandbox          # fake data on port 8765
+cd desktop && PORT=8765 npm start                               # the app uses the sandbox
+python -m scripts.ui_sandbox say bob "prod is down" --mention   # → a native alert (turn focus on first)
+```
+
+## How it works
+
+```
+Electron main process (main.js)
+ ├─ spawns:  python -m listener   (env DESKTOP_NOTIFIER=electron)
+ ├─ window:  http://127.0.0.1:8000  (the same React UI as in the browser)
+ ├─ listens: GET /api/events  (Server-Sent Events)
+ │     desktop_alert  → native Notification (click → opens the message)
+ │     focus_changed  → updates the tray menu checkbox
+ └─ tray:    POST /api/focus to switch focus mode
+```
+
+The only server change the app needed: `DESKTOP_NOTIFIER=electron` makes `shared/desktop_notify.py` publish a `desktop_alert` event instead of calling `osascript` / `win11toast`.
+
+Labels are in [copy.json](copy.json). Server output is appended to `server.log` in Electron's user-data folder (tray → "Show server log").
+
+## Storage
+
+About **1 KB per stored message** (measured: 20,000 messages = 16 MB; Webex IDs are long). A busy user with 300 messages a day stores roughly 100 MB a year. To cap it, set `RETENTION_DAYS` in `.env` (e.g. `90`): older messages are deleted at startup and every night. Rules, chat, and summaries are kept.
+
+## Not in this prototype
+
+Packaging into an installable `.app` / `.exe` (electron-builder), code signing, auto-update, bundling Python (today it uses the Python on your machine), encrypting the database, and receiving messages over WebSocket instead of polling. See decision D-12 and D-16 in [../docs/decisions.md](../docs/decisions.md).

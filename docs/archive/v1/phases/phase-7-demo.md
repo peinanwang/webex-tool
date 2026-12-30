@@ -15,7 +15,7 @@ Make the demo reliable and easy to follow.
   6. "Summarize what I missed" → held-only digest file appears
   7. (Optional) "Summarize everything today" → full conversation summary including relayed messages and A's replies
 - [ ] Decide the demo mode for the venue: webhook if ngrok works there, otherwise polling (mention the ~10s delay when presenting)
-- [ ] Do one dry run on the actual company network in polling mode
+- [ ] Do one dry run on an actual corporate network in polling mode
 - [ ] Backup plan: switch `LISTENER_MODE` and restart if one mode fails; keep a recorded screen capture in case Wi-Fi fails
 - [ ] Prepare the message text for B and C ahead of time (copy and paste during the demo)
 

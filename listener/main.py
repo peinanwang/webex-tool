@@ -4,7 +4,7 @@
     uvicorn listener.main:app --port 8000
 
 LISTENER_MODE in .env picks how new messages arrive:
-- polling: a background loop asks Webex for new messages (default; no ngrok, works on the company network)
+- polling: a background loop asks Webex for new messages (default; no ngrok, works on restricted corporate networks)
 - webhook: Webex POSTs to /webhook through ngrok (start `ngrok http 8000` first; home only)
 Either way, each message goes through pipeline.process_message().
 """
