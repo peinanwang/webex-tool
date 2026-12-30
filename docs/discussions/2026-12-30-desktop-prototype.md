@@ -45,6 +45,18 @@ Can the D-12 direction (per-user desktop app, messages stored locally, AI throug
 - Today: the assistant can already call `search_messages` (substring match) and answer from the results. Limits: exact substring only (misses synonyms and other wordings), defaults to today, at most 100 results, and only messages stored since the app first started (no history).
 - Proposed: (1) SQLite **FTS5** full-text index — local, free, fast, no AI; (2) optional **history backfill** from the Webex API for chosen spaces; (3) **RAG**: find the top 20–50 matching messages locally, send only those to the LLM, answer with citations (links to the messages); (4) later, embeddings for meaning-based search. Tokens are spent only per question, on the few retrieved messages, never on the whole history. See [learn/search-and-rag.md](../learn/search-and-rag.md).
 
+### Follow-up: AI-led search is the point
+
+Plain keyword search adds nothing (the Webex client already has it). The value is an assistant you ask in plain language that **looks things up for you**. Agreed shape ("agentic search"): the AI plans and the database finds.
+
+1. The AI turns the question into several local searches: synonyms, both Chinese and English wordings, the people and spaces involved, a time range.
+2. Local tools do the finding (cheap, private): full-text search (FTS5), and "show the messages around this one" for context.
+3. The AI reads only those results, searches again if needed, then answers with links to the messages it used.
+
+Why not hand the whole history to the AI: too many tokens, it doesn't fit the context window, and more data would leave the device. Per question this costs a few tool calls, roughly 5–20k tokens. Works on GPT-4-class models (simple tools, one call at a time).
+
+To build: FTS5 index; improved `search_messages` (several terms, any period, more results); new `get_conversation(message_id)` for context; a prompt section on how to search; an answer template with links; optional history backfill for chosen spaces (otherwise there's little to search).
+
 ## Next steps
 
-User to choose: cut triage tokens (ideas 1–3 are small) or build search (FTS5 + RAG answer with citations).
+User to choose: cut triage tokens (ideas 1–3 are small) or build AI-led search (above).
