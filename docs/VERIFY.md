@@ -89,6 +89,10 @@ Tip: keep three windows side by side: Webex as **A**, the Webex Focus web page (
 
 ---
 
+### Automated run with test accounts (optional)
+
+Instead of typing as B and C by hand: put B's and C's personal access tokens in `.env` (`TEST_TOKEN_B`, `TEST_TOKEN_C`), create a group space with A, B, and C (`TEST_GROUP_SPACE`, default "Focus Test"), start the app, then run `python -m scripts.send_test_messages`. It sends the messy cases in `scripts/test_messages.yaml` (typos, mixed languages, emoji, fake "URGENT", buried asks, prompt injection, @mentions) and prints, per message, whether the app captured it and whether the category matches. `--dry-run` lists the cases first.
+
 ## 1. First look
 
 | #   | Do                                         | You should see                                                                                                                                                     |

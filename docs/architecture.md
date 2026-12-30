@@ -95,7 +95,7 @@ flowchart LR
 | Live updates | `shared/events.py`, `listener/events.py` | In-process event bus → `GET /api/events` as Server-Sent Events |
 | DB | `shared/db.py` | Schema, migrations (keep `kv`!), all queries; one short-lived connection per call |
 | Logging | `shared/log.py` | `log()` to stderr — never `print()` (shared code also runs inside the MCP server) |
-| Scripts | `scripts/` | `login.py` (OAuth), `reset_demo.py`, `seed_rules.py`, `setup_assistant_space.py`, `run_eod.py`, `eval_triage.py`, `eval_assistant.py`, `ui_sandbox.py` (real app on fake data) |
+| Scripts | `scripts/` | `login.py` (OAuth), `reset_demo.py`, `seed_rules.py`, `setup_assistant_space.py`, `run_eod.py`, `eval_triage.py`, `eval_assistant.py`, `ui_sandbox.py` (real app on fake data), `send_test_messages.py` (end-to-end test with real accounts) |
 | UI | `ui/` | React + Vite + TypeScript + Tailwind; hash router; all labels in `ui/src/copy.ts` |
 
 ## 5. Message flow: `process_message(message_id)`
@@ -145,7 +145,7 @@ Slash commands (no LLM): `/focus` `/mode [on|off]`, `/rules`, `/rule on|off|dele
 - **Agent loop** (`shared/agent.py`): system prompt from `templates/prompts/assistant.md` → `llm.chat()` with tool specs → run each tool call → feed results back → repeat until a text answer (bounded). The final answer passes through `templates/chat/answer.md`.
 - **AI triage** (`shared/triage_ai.py`): inputs are A's **focus profile** (plain-language "what matters to me"), A's past **corrections** as examples, and **topic rules**. Output via `llm.extract()`: `{category, reason}`. `TRIAGE_MODEL` can be a smaller model.
 - **Summaries**: `llm.extract()` returns structured JSON; the template owns the layout.
-- **Evaluation**: `scripts/eval_triage.py` (accuracy vs. A's feedback), `scripts/eval_assistant.py` (which tools the model picks for ~30 phrases).
+- **Evaluation**: `scripts/eval_triage.py` (accuracy vs. A's feedback), `scripts/eval_assistant.py` (which tools the model picks for ~30 phrases), `scripts/send_test_messages.py` (sends the messy cases in `scripts/test_messages.yaml` as B and C with their personal access tokens, then reads A's DB by message id and reports captured / category / expected; Webex message ids are the same for every member of a space).
 
 ## 9. Templates
 
