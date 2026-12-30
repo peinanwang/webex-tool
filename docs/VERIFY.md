@@ -122,6 +122,8 @@ Instead of typing as B and C by hand: put B's and C's personal access tokens in 
 
 ## 3. Before any rules: defaults + AI (focus ON)
 
+> Since D-18 (2026-12-30) AI triage is **off by default**. This section needs `AI_TRIAGE=on` in `.env`. With it off, messages without a rule or @mention are simply Regular; set up keywords with `/profile <what's urgent to you>` then `/profile apply`, or `/topic <subject>`.
+
 No rules yet, so B is not special: the AI judges B like anyone else.
 
 | #   | Who / where                   | Message                                        | Expected                                                                                            |
