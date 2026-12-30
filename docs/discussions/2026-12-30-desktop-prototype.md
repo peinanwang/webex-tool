@@ -80,3 +80,20 @@ The user chose to drop per-message AI: rules and keywords decide; the AI only he
 
 1. AI-led search over local messages (FTS5 + agent-planned queries + answers with links), with excluded spaces and a "sources sent to AI" list.
 2. Try keyword-first triage with real accounts: `python -m scripts.send_test_messages` (expect the AI-only cases to fall to Regular unless the profile's keywords cover them).
+
+---
+
+# 2026-12-30 (later) — Auto-replies (idea, not built)
+
+**Question:** can the app send an automatic reply when someone writes to the user (e.g. while focus is on, or when a message matches a rule)?
+
+**Feasible.** The integration already posts as the user (`spark:messages_write`, used for the assistant space). An auto-reply is one more `POST /v1/messages` into the sender's space (`parentId` to reply in the thread). Webex itself has no auto-reply API; its status message is only shown, not sent.
+
+Design sketch:
+- A rule gets an optional action "auto-reply with template X" (wording in `templates/`, placeholders like the sender's name and when focus ends). Default trigger: focus on + a 1:1 message or an @mention. Never every group message.
+- The reply is sent **as the user**, so it starts with a clear marker (e.g. "🤖 Auto-reply") and never quotes the incoming text.
+- Loop and spam guards: our posts are already skipped (`app_posts`); at most one auto-reply per person per focus session (or per N hours); never answer a message that itself starts with the auto-reply marker (two users' apps would otherwise ping-pong).
+- Not in the assistant space. Arrives within one poll interval.
+- Open: whether automated messages sent as a person are acceptable under the organization's policy.
+
+**Next:** user to decide whether to build it before or after AI-led search.
