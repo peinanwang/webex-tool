@@ -67,6 +67,16 @@ export const copy = {
     profileCurrent: "rules from your profile",
     empty: "No rules yet. Add one below, or ask the assistant: “notify me when Bob writes”.",
   },
+  autoReplies: {
+    title: "Auto-replies",
+    hint: "Answer people automatically, as you, while you focus. Each reply starts with 🤖. At most one per person per space every {hours} hours.",
+    empty: "No auto-replies yet.",
+    reply: "Reply with", replyPlaceholder: "I'm focusing until 3pm, I'll get back to you then.",
+    when: "When", value: "Value",
+    types: { direct_or_mention: "someone messages me 1:1 or @mentions me", sender: "this person writes (email)", space: "someone writes in this space", keyword: "a message contains (words, comma-separated)" },
+    focusOnly: "Only while focus is on", whileFocus: "while focus is on", always: "always",
+    add: "Add auto-reply", deleteConfirm: "Delete this auto-reply?",
+  },
   matchTypes: {
     sender: "the sender", space: "the space", keyword: "the text contains", mention: "I'm @mentioned", topic: "it's about (AI picks keywords)",
   },

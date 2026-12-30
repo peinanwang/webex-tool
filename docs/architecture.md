@@ -115,7 +115,8 @@ flowchart LR
      d. otherwise                        → regular (reason "default")
    store row (category, reason, decided_by, focus_on)
 7. category=high AND focus on         → notify (assistant space post + desktop), set notified_at
-8. publish an SSE event               → UI updates live
+8. an enabled auto-reply matches?     → post it as A into the sender's space (shared/auto_reply.py; guards below)
+9. publish an SSE event               → UI updates live
 ```
 
 Rules always beat defaults and AI: a `regular` space rule silences @mentions there unless a `high` mention rule exists.
@@ -130,6 +131,8 @@ Rules always beat defaults and AI: a `regular` space rule silences @mentions the
 | `focus_sessions` | Each focus on→off stretch | `started_at`, `ended_at` (NULL while running), `summary_id` |
 | `app_posts` | Ids of every message we posted as A | `webex_message_id` |
 | `chat_messages` | The assistant conversation (shared by Webex space and UI) | `role` (`user`/`assistant`/`notice`), `text`, `source` (`webex`/`ui`/`system`), `cards_json` |
+| `auto_replies` | Automatic answers sent as A | `match_type` (`direct_or_mention`/`sender`/`space`/`keyword`), `value`, `reply`, `focus_only`, `enabled` |
+| `auto_reply_log` | Every auto-reply sent (for the cooldown) | `auto_reply_id`, `room_id`, `person_email`, `message_id` (answered), `sent_at` |
 | `summaries` | Saved summaries | `kind` (`on_demand`/`focus_session`/`end_of_day`), period, `scope` (`held` = regular only / `all`), `data_json` (LLM output), `markdown` (rendered), `delivered_to` |
 
 ## 7. Tools (one registry)
@@ -138,12 +141,13 @@ Defined once in `shared/tools.py` with `@tool`; used by the agent (as OpenAI too
 
 Focus: `get_focus_status`, `set_focus_mode` · Rules: `list_rules`, `add_rule`, `set_rule_enabled`, `delete_rule` (needs `confirm`), `test_rule` · Watches (high keyword/topic rules): `list_watches`, `watch`, `unwatch` · Lookup: `find_contacts`, `find_spaces`, `search_messages` · Triage: `get_triage_stats`, `mark_message` · Summaries: `summarize`, `list_summaries`, `get_summary`, `email_summary` · Profile: `get_focus_profile`, `set_focus_profile` (saves the text and proposes rules), `apply_focus_profile` (saves the proposal), `explain_focus_profile`.
 
-Slash commands (no LLM): `/focus` `/mode [on|off]`, `/rules`, `/rule on|off|delete N`, `/watch [word]`, `/unwatch word`, `/topic subject`, `/profile [text|explain|apply]`, `/summary`, `/help`. Full catalog: [ai-tools.md](ai-tools.md).
+Slash commands (no LLM): `/focus` `/mode [on|off]`, `/rules`, `/rule on|off|delete N`, `/watch [word]`, `/unwatch word`, `/topic subject`, `/profile [text|explain|apply]`, `/autoreply [text | on|off|delete N]`, `/summary`, `/help`. Full catalog: [ai-tools.md](ai-tools.md).
 
 ## 8. AI pieces
 
 - **Agent loop** (`shared/agent.py`): system prompt from `templates/prompts/assistant.md` → `llm.chat()` with tool specs → run each tool call → feed results back → repeat until a text answer (bounded). The final answer passes through `templates/chat/answer.md`.
 - **Keywords from plain language** (`shared/profile_rules.py`, prompt `templates/prompts/keywords.md`): a topic becomes one keyword rule with many alternatives and a `label`; the focus profile becomes a proposal `{groups[{label, keywords}], people[{name, email}], spaces[{name, title}]}` kept in `kv` (`profile_pending`) until A confirms; then it replaces all `source='profile'` rules. Names are resolved against people and spaces already seen in `messages`. One AI call at set-up; matching is in `shared/rules.py` with no AI (decision D-18).
+- **Auto-replies** (`shared/auto_reply.py`, no AI): after a message from someone else is stored, the oldest enabled auto-reply that matches (`direct_or_mention` = a 1:1 message or an @mention; or sender / space / keyword like rules) is posted **as A** with `user_send` into that space, rendered by `templates/notify/auto_reply.md` ("🤖 **Auto-reply**: …"), and a notice goes to the assistant space. Guards: never for A's own messages or in the assistant space; never answer a message starting with "🤖" (stops two users' apps answering each other); `focus_only` ones need focus on; at most one per person per space every `AUTO_REPLY_COOLDOWN_HOURS` (default 4); the reply never quotes the message; failures are logged and never stop the pipeline. Tools: `list_auto_replies`, `add_auto_reply`, `set_auto_reply_enabled`, `delete_auto_reply`; quick command `/autoreply [text | on|off|delete N]`; Rules page section; API `/api/auto-replies`.
 - **Summary files** (`shared/export.py`): the summary Markdown as plain text or `.docx` (python-docx), served by `GET /api/summaries/{id}/download?format=txt|md|docx`.
 - **AI triage** (optional, `AI_TRIAGE=on`; `shared/triage_ai.py`): inputs are A's **focus profile** (plain-language "what matters to me"), A's past **corrections** as examples, and **topic rules**. Output via `llm.extract()`: `{category, reason}`. `TRIAGE_MODEL` can be a smaller model.
 - **Summaries**: `llm.extract()` returns structured JSON; the template owns the layout.
@@ -166,6 +170,7 @@ React + Vite + TS + Tailwind in `ui/`, built to `ui/dist` and served by the list
 | Alerts | `NOTIFY_CHANNELS`, `ASSISTANT_SPACE_TITLE`, `ASSISTANT_NAME`, `DESKTOP_NOTIFIER`, `UI_URL` |
 | AI | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `LLM_MODEL`, `AI_TRIAGE`, `TRIAGE_MODEL` |
 | Summaries | `EOD_ENABLED`, `EOD_TIME`, `EOD_SCOPE`, `EMAIL_TO` |
+| Auto-replies | `AUTO_REPLY_COOLDOWN_HOURS` |
 | Storage | `DB_PATH`, `TEMPLATES_DIR`, `RETENTION_DAYS` (delete messages older than N days; 0 = keep) |
 | Network | `HTTPS_PROXY`, `SSL_CERT_FILE` |
 

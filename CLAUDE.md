@@ -38,7 +38,7 @@ I'm new to FastAPI, MCP, webhooks, LLM tool calling, React, and SSE (comfortable
   - skip ids in `app_posts` (messages we posted ourselves)
   - A's message in the Webex Assistant space → the agent (`listener/assistant.py`)
   - A's message elsewhere → store as `self`
-  - everything else → triage → store → notify if `high` **and** focus is on
+  - everything else → triage → store → notify if `high` **and** focus is on → auto-reply as A if one matches (`shared/auto_reply.py`: marker "🤖", cooldown, focus-only; never to own messages or 🤖 messages)
   - Also hosts `api.py` (JSON for the UI), `events.py` (SSE), `scheduler.py` (23:59 summary), and serves `ui/dist`.
 - `mcp_server/` — MCP over stdio for Claude Code / Copilot. A thin adapter that registers every tool from `shared/tools.py`. Never `print()` there — stdout is the MCP channel.
 - `shared/` — `db.py`, `webex_client.py`, `rules.py` (pure), `focus.py`, `notifier.py`, `templates.py`, `tools.py` (the one tool registry), `llm.py` (the only file that imports `openai`), `agent.py`, `summary.py`, `emailer.py` (outbox mock), `desktop_notify.py`, `triage_ai.py`, `assistant_space.py`, `events.py` (SSE bus), `log.py` (stderr logging).
@@ -62,6 +62,7 @@ Python 3.11+, FastAPI, uvicorn, httpx, official `mcp` SDK **v2** (`from mcp.serv
 - The Webex Assistant space is **created by A by hand** (only A in it); the server finds it by title (`ASSISTANT_SPACE_TITLE`) and never creates spaces. Everything posted there is sent as A, so every server post is wrapped by `templates/chat/space_post.md` (a "🤖 **Webex Assistant**" header) to tell it apart from A's own messages. A's own messages carry no header.
 - Webhook payloads contain IDs only → always `GET /v1/messages/{id}` with the user's token for text.
 - Webhook registered with A's OAuth token fires for all spaces A is in (webhook mode, home only).
+- Auto-replies are posted as A with the same integration (`spark:messages_write`, already needed for the assistant space). Webex has no auto-reply API of its own; its status message is only displayed.
 - Messages sent by A outside the assistant space: store with `category='self'`, `reason='self'` — never triage or notify them; they exist so summaries show both sides.
 - No history backfill: the DB only has messages since the listener first started. Polling catches up on restart because cursors persist; webhook mode loses messages while down.
 - Personal access tokens expire in ~12h; use integration OAuth + refresh token (stored in `kv`; migrations must keep `kv`).

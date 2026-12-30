@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type Contact, type Preview, type ProfileData, type Rule, type Space } from "../api";
+import { api, type AutoReply, type Contact, type Preview, type ProfileData, type Rule, type Space } from "../api";
 import { Button, CategoryChip, ErrorNote, PageHeader, Toggle } from "../components/Chips";
 import { copy } from "../copy";
 import { useRoute } from "../router";
@@ -46,6 +46,7 @@ export function RulesTab() {
         <NewRule key={JSON.stringify(params)} initial={params} onSaved={load} />
         <TryIt />
         <Profile onSaved={load} />
+        <AutoReplies />
       </div>
     </div>
   );
@@ -202,6 +203,59 @@ function Profile({ onSaved }: { onSaved: () => void }) {
       )}
       {state.applied && <p className="mt-2 text-sm text-ok">{copy.rules.profileApplied}</p>}
       <div className="mt-2"><ErrorNote error={state.error} /></div>
+    </section>
+  );
+}
+
+// Auto-replies: sent as the user (through their integration login) when a message matches. No AI.
+const AUTO_TYPES = ["direct_or_mention", "sender", "space", "keyword"] as const;
+
+function AutoReplies() {
+  const [items, setItems] = useState<AutoReply[]>([]);
+  const [hours, setHours] = useState(4);
+  const [form, setForm] = useState({ reply: "", match_type: "direct_or_mention", value: "", focus_only: true });
+  const [error, setError] = useState<string | null>(null);
+  const t = copy.autoReplies;
+  const load = () => api.autoReplies().then((d) => { setItems(d.auto_replies); setHours(d.cooldown_hours); }).catch((e) => setError(e.message));
+  useEffect(() => { load(); }, []);
+  return (
+    <section className="rounded-xl border border-line bg-panel p-5">
+      <h2 className="font-semibold">{t.title}</h2>
+      <p className="mb-3 text-sm text-muted">{t.hint.replace("{hours}", String(hours))}</p>
+      {items.length === 0 && <p className="mb-3 text-sm text-muted">{t.empty}</p>}
+      {items.map((a) => (
+        <div key={a.id} className={`mb-2 flex items-center gap-3 rounded-lg border border-line px-3 py-2 text-sm ${a.enabled ? "" : "opacity-55"}`}>
+          <span className="w-8 font-mono text-xs text-muted">#{a.id}</span>
+          <span className="flex-1">
+            {t.types[a.match_type as keyof typeof t.types]}{a.value && <> <b>{a.value}</b></>}
+            <span className="text-muted"> · {a.focus_only ? t.whileFocus : t.always}</span>
+            <div className="text-muted">🤖 “{a.reply}”</div>
+          </span>
+          <Toggle on={a.enabled} label="Auto-reply on/off" onChange={async (v) => { await api.setAutoReplyEnabled(a.id, v); load(); }} />
+          <button className="text-muted hover:text-red-600" title="Delete"
+            onClick={async () => { if (confirm(t.deleteConfirm)) { await api.deleteAutoReply(a.id); load(); } }}>🗑</button>
+        </div>
+      ))}
+      <div className="mt-3 flex flex-col gap-2 text-sm">
+        <label className="flex items-center gap-2">{t.when}
+          <select className="rounded border border-line px-2 py-1" value={form.match_type} onChange={(e) => setForm({ ...form, match_type: e.target.value })}>
+            {AUTO_TYPES.map((k) => <option key={k} value={k}>{t.types[k]}</option>)}
+          </select>
+          {form.match_type !== "direct_or_mention" && (
+            <input className="flex-1 rounded border border-line px-2 py-1" placeholder={t.value} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} />
+          )}
+        </label>
+        <label className="flex items-center gap-2">{t.reply}
+          <input className="flex-1 rounded border border-line px-2 py-1" placeholder={t.replyPlaceholder} value={form.reply} onChange={(e) => setForm({ ...form, reply: e.target.value })} />
+        </label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={form.focus_only} onChange={(e) => setForm({ ...form, focus_only: e.target.checked })} />{t.focusOnly}</label>
+        <div>
+          <Button kind="primary" onClick={async () => {
+            try { await api.addAutoReply(form); setForm({ ...form, reply: "", value: "" }); setError(null); load(); } catch (e) { setError((e as Error).message); }
+          }}>{t.add}</Button>
+        </div>
+        <ErrorNote error={error} />
+      </div>
     </section>
   );
 }

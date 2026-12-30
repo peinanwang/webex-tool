@@ -97,3 +97,5 @@ Design sketch:
 - Open: whether automated messages sent as a person are acceptable under the organization's policy.
 
 **Next:** user to decide whether to build it before or after AI-led search.
+
+**Update:** built the same day, before search (decision D-19). PR #1 (everything up to D-18) was merged into `v2` first; auto-replies are on their own branch.

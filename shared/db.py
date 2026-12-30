@@ -108,6 +108,28 @@ CREATE TABLE IF NOT EXISTS summaries (
     delivered_to TEXT                       -- outbox file path for now
 );
 
+-- Auto-replies A set up: when a message matches, the app answers it as A (see shared/auto_reply.py).
+-- match_type 'direct_or_mention' = a 1:1 message or an @mention of A (the usual "I'm focusing" case).
+CREATE TABLE IF NOT EXISTS auto_replies (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_type TEXT NOT NULL CHECK (match_type IN ('direct_or_mention', 'sender', 'space', 'keyword')),
+    value      TEXT NOT NULL DEFAULT '',
+    reply      TEXT NOT NULL,
+    focus_only INTEGER NOT NULL DEFAULT 1,   -- 1 = only while focus mode is on
+    enabled    INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Every auto-reply sent: used for the cooldown (one per person per space every few hours).
+CREATE TABLE IF NOT EXISTS auto_reply_log (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    auto_reply_id INTEGER NOT NULL,
+    room_id       TEXT NOT NULL,
+    person_email  TEXT NOT NULL,
+    message_id    TEXT NOT NULL,           -- the message we answered
+    sent_at       TEXT NOT NULL            -- Webex-style UTC, like messages.created
+);
+
 CREATE INDEX IF NOT EXISTS idx_messages_created ON messages (created);
 """
 
@@ -603,7 +625,7 @@ def mark_summary_delivered(summary_id: int, delivered_to: str) -> None:
 def clear_activity() -> None:
     """Delete messages, chat, summaries, and focus sessions. Keeps rules, login, and cursors."""
     with connect() as conn:
-        for table in ("messages", "chat_messages", "summaries", "focus_sessions", "app_posts"):
+        for table in ("messages", "chat_messages", "summaries", "focus_sessions", "app_posts", "auto_reply_log"):
             conn.execute(f"DELETE FROM {table}")
 
 
@@ -619,3 +641,65 @@ if __name__ == "__main__":
         print(f"Upgraded: {', '.join(migrated)} (v1 notify → high, digest/ignore → regular)")
     print(f"Tables: {', '.join(tables)}")
     print(f"Journal mode: {mode}")
+
+
+# --- auto-replies ---
+
+AUTO_REPLY_TYPES = ("direct_or_mention", "sender", "space", "keyword")
+
+
+def list_auto_replies(enabled_only: bool = False) -> list[dict]:
+    sql = "SELECT * FROM auto_replies" + (" WHERE enabled = 1" if enabled_only else "") + " ORDER BY id"
+    with connect() as conn:
+        return [dict(r) for r in conn.execute(sql)]
+
+
+def get_auto_reply(auto_reply_id: int) -> dict | None:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM auto_replies WHERE id = ?", (auto_reply_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def add_auto_reply(reply: str, match_type: str = "direct_or_mention", value: str = "", focus_only: bool = True) -> dict:
+    """Validate and store an auto-reply. Raises ValueError with a readable message on bad input."""
+    reply, match_type, value = reply.strip(), match_type.strip().lower(), value.strip()
+    if not reply:
+        raise ValueError("an auto-reply needs the text to send")
+    if len(reply) > 1000:
+        raise ValueError("keep the auto-reply under 1000 characters")
+    if match_type not in AUTO_REPLY_TYPES:
+        raise ValueError(f"match_type must be one of {AUTO_REPLY_TYPES}, got {match_type!r}")
+    if match_type == "direct_or_mention":
+        value = ""
+    elif not value:
+        raise ValueError(f"a {match_type} auto-reply needs a value")
+    if match_type == "sender" and "@" not in value:
+        raise ValueError(f"a sender auto-reply needs an email address, got {value!r} (look it up with find_contacts)")
+    with connect() as conn:
+        cur = conn.execute("INSERT INTO auto_replies (match_type, value, reply, focus_only) VALUES (?, ?, ?, ?)",
+                           (match_type, value, reply, int(focus_only)))
+        return dict(conn.execute("SELECT * FROM auto_replies WHERE id = ?", (cur.lastrowid,)).fetchone())
+
+
+def delete_auto_reply(auto_reply_id: int) -> bool:
+    with connect() as conn:
+        return conn.execute("DELETE FROM auto_replies WHERE id = ?", (auto_reply_id,)).rowcount == 1
+
+
+def set_auto_reply_enabled(auto_reply_id: int, enabled: bool) -> bool:
+    with connect() as conn:
+        return conn.execute("UPDATE auto_replies SET enabled = ? WHERE id = ?",
+                            (int(enabled), auto_reply_id)).rowcount == 1
+
+
+def log_auto_reply(auto_reply_id: int, room_id: str, person_email: str, message_id: str, sent_at: str) -> None:
+    with connect() as conn:
+        conn.execute("INSERT INTO auto_reply_log (auto_reply_id, room_id, person_email, message_id, sent_at) "
+                     "VALUES (?, ?, ?, ?, ?)", (auto_reply_id, room_id, person_email.lower(), message_id, sent_at))
+
+
+def last_auto_reply_at(room_id: str, person_email: str) -> str | None:
+    with connect() as conn:
+        row = conn.execute("SELECT MAX(sent_at) AS t FROM auto_reply_log WHERE room_id = ? AND person_email = ?",
+                           (room_id, person_email.lower())).fetchone()
+    return row["t"]

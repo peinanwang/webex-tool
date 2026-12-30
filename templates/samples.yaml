@@ -278,3 +278,34 @@ prompts/explain_profile.md:
 chat/summary_ready.md:
   summary: "## Summary · Mon Oct 26, 09:00–17:30\n3 high priority · 12 regular\n\n**Release moved to Thursday.**"
   downloads: {txt: "http://localhost:8000/api/summaries/4/download?format=txt", docx: "http://localhost:8000/api/summaries/4/download?format=docx"}
+
+notify/auto_reply.md:
+  reply: I'm focusing until 3pm, I'll get back to you then.
+  sender: Bob Chen
+  first_name: Bob
+  is_direct: false
+
+chat/auto_reply_phrase.md:
+  ar: {id: 2, match_type: direct_or_mention, value: "", reply: "I'm focusing until 3pm, I'll get back to you then.", focus_only: true, enabled: true}
+
+chat/auto_replies_list.md:
+  auto_replies:
+    - {id: 2, match_type: direct_or_mention, value: "", reply: "I'm focusing until 3pm, I'll get back to you then.", focus_only: true, enabled: true}
+    - {id: 3, match_type: keyword, value: "invoice, 发票", reply: Please send invoices to finance@example.com., focus_only: false, enabled: false}
+  cooldown_hours: 4
+
+chat/auto_reply_added.md:
+  ar: {id: 2, match_type: direct_or_mention, value: "", reply: "I'm focusing until 3pm, I'll get back to you then.", focus_only: true, enabled: true}
+  preview: "🤖 **Auto-reply**: I'm focusing until 3pm, I'll get back to you then."
+
+chat/auto_reply_changed.md:
+  ar: {id: 2, match_type: direct_or_mention, value: "", reply: "I'm focusing until 3pm, I'll get back to you then.", focus_only: true, enabled: true}
+  action: paused
+
+chat/auto_reply_sent.md:
+  auto_reply_id: 2
+  sender: Bob Chen
+  space: Release Team
+  is_direct: false
+  reply: I'm focusing until 3pm, I'll get back to you then.
+

@@ -76,6 +76,9 @@ TRIAGE_TIMEOUT = float(os.getenv("TRIAGE_TIMEOUT", "8"))
 # Delete stored messages older than this many days (0 = keep everything). Checked at startup and daily.
 RETENTION_DAYS = int(os.getenv("RETENTION_DAYS", "0"))
 
+# Auto-replies: answer the same person in the same space at most once per this many hours.
+AUTO_REPLY_COOLDOWN_HOURS = float(os.getenv("AUTO_REPLY_COOLDOWN_HOURS", "4"))
+
 # Off by default (D-18): summaries are made when the user asks (and when focus mode ends).
 EOD_ENABLED = _flag("EOD_ENABLED", "off")
 EOD_TIME = os.getenv("EOD_TIME", "23:59")

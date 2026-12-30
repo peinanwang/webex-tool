@@ -57,6 +57,10 @@ Code: `shared/tools.py` (registry), `shared/agent.py` (chat loop), `mcp_server/s
 | `list_watches()` | Watched keywords (whole words) and topics (each a list of keywords) | "What words am I watching?" |
 | `watch(text, kind)` ✏️ | Always notify A about a keyword (`kind="keyword"`, whole word) or a subject (`kind="topic"`: the AI turns it into keywords once). Same as a High keyword rule | "Watch for the word outage" · "Keep me posted on the Q3 launch" |
 | `unwatch(text)` ✏️ | Stop watching that keyword or topic | "Stop watching outage" |
+| `list_auto_replies()` | My auto-replies (automatic answers sent as me) | "What are my auto-replies?" |
+| `add_auto_reply(reply, match_type, value, focus_only)` ✏️ | Answer people automatically as me: 1:1 messages and @mentions by default, or a sender / space / keyword; only while focus is on by default | "While I focus, tell people I'll answer after 3pm" |
+| `set_auto_reply_enabled(auto_reply_id, enabled)` ✏️ | Pause or resume an auto-reply | "Pause auto-reply 1" |
+| `delete_auto_reply(auto_reply_id)` ✏️ | Delete an auto-reply | "Stop the auto-reply" |
 
 ## Slash commands (no LLM needed)
 
@@ -69,6 +73,7 @@ These run instantly and deterministically, even if the LLM is down or out of quo
 | `/profile` | `get_focus_profile()`: profile, keywords, topics, corrections |
 | `/profile <your words>` | `set_focus_profile(<your words>)`, saved word for word, then shows the proposed rules |
 | `/profile apply` | `apply_focus_profile()` |
+| `/autoreply` · `/autoreply <text>` · `/autoreply on\|off\|delete N` | `list_auto_replies()` · `add_auto_reply(text)` · `set_auto_reply_enabled` / `delete_auto_reply` |
 | `/profile explain` | `explain_focus_profile()` (needs the AI; without it, shows the profile as written) |
 | `/watch` · `/watch <word>` · `/unwatch <word>` | `list_watches()` · `watch(word)` · `unwatch(word)` |
 | `/topic <subject>` | `watch(subject, kind="topic")` |

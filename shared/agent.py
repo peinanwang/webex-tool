@@ -68,6 +68,20 @@ def _slash_profile(arg: str):
     return _out(tools.call("set_focus_profile", {"text": arg}))  # saved exactly as typed
 
 
+def _slash_autoreply(arg: str):
+    """/autoreply · /autoreply <text> · /autoreply on|off|delete N"""
+    if not arg:
+        return _out(tools.call("list_auto_replies"))
+    parts = arg.split()
+    if len(parts) == 2 and parts[0].lower() in ("on", "off", "delete") and parts[1].lstrip("#").isdigit():
+        action, ar_id = parts[0].lower(), int(parts[1].lstrip("#"))
+        if action == "delete":
+            return _out(tools.call("delete_auto_reply", {"auto_reply_id": ar_id}))
+        return _out(tools.call("set_auto_reply_enabled", {"auto_reply_id": ar_id, "enabled": action == "on"}))
+    # Anything else is the reply text: answer 1:1 messages and @mentions while focus is on.
+    return _out(tools.call("add_auto_reply", {"reply": arg}))
+
+
 def _slash_summary(arg: str):
     if arg.lower() == "focus":
         return _summary_of_last_focus_session()
@@ -88,6 +102,7 @@ SLASH_COMMANDS = {
     "/unwatch": lambda arg: _out(tools.call("unwatch", {"text": arg})) if arg else _usage("/unwatch"),
     "/topic": lambda arg: _out(tools.call("watch", {"text": arg, "kind": "topic"}) if arg else tools.call("list_watches")),
     "/summary": _slash_summary,
+    "/autoreply": _slash_autoreply,
 }
 
 

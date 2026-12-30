@@ -18,7 +18,7 @@ from typing import Callable, Literal
 
 from pydantic import ValidationError, create_model
 
-from shared import db, focus, profile_rules, summary, triage_ai
+from shared import config, db, focus, profile_rules, summary, triage_ai
 from shared.log import log
 from shared.notifier import message_card
 from shared.rules import describe, evaluate, keyword_terms
@@ -451,6 +451,60 @@ def unwatch(text: str) -> dict:
         db.delete_rule(r["id"])
     views = [rule_view(r) for r in matches]
     return result(render("chat/watch_removed.md", rules=views), views)
+
+
+# === Auto-replies: answer people as me while I focus (no AI; see shared/auto_reply.py) ===
+
+def auto_reply_view(ar: dict) -> dict:
+    return {"id": ar["id"], "match_type": ar["match_type"], "value": ar["value"], "reply": ar["reply"],
+            "focus_only": bool(ar["focus_only"]), "enabled": bool(ar["enabled"])}
+
+
+def _auto_reply_or_error(auto_reply_id: int) -> dict:
+    ar = db.get_auto_reply(auto_reply_id)
+    if not ar:
+        raise ToolError(f"There's no auto-reply #{auto_reply_id}. Type /autoreply to see them.")
+    return ar
+
+
+@tool
+def list_auto_replies() -> dict:
+    """List my auto-replies (automatic answers sent as me). Example: "what are my auto-replies?"."""
+    views = [auto_reply_view(a) for a in db.list_auto_replies()]
+    data = {"auto_replies": views, "cooldown_hours": config.AUTO_REPLY_COOLDOWN_HOURS}
+    return result(render("chat/auto_replies_list.md", **data), data)
+
+
+@tool
+def add_auto_reply(reply: str, match_type: Literal["direct_or_mention", "sender", "space", "keyword"] = "direct_or_mention",
+                   value: str = "", focus_only: bool = True) -> dict:
+    """Automatically answer people as me. reply = the text to send. match_type: 'direct_or_mention'
+    (1:1 messages and @mentions; no value), 'sender' (value = email; use find_contacts), 'space'
+    (value = space title), 'keyword' (value = words, comma-separated). focus_only: only while focus is on.
+    Example: "while I focus, tell people I'll answer after 3pm" -> add_auto_reply("I'll answer after 3pm")."""
+    try:
+        ar = auto_reply_view(db.add_auto_reply(reply, match_type, value, focus_only))
+    except ValueError as exc:
+        raise ToolError(str(exc)) from None
+    preview = render("notify/auto_reply.md", reply=ar["reply"], sender="", first_name="", is_direct=True)
+    return result(render("chat/auto_reply_added.md", ar=ar, preview=preview), ar)
+
+
+@tool
+def set_auto_reply_enabled(auto_reply_id: int, enabled: bool) -> dict:
+    """Pause (enabled=false) or resume (enabled=true) an auto-reply by its number."""
+    ar = _auto_reply_or_error(auto_reply_id)
+    db.set_auto_reply_enabled(auto_reply_id, enabled)
+    view = auto_reply_view(db.get_auto_reply(auto_reply_id))
+    return result(render("chat/auto_reply_changed.md", ar=view, action="on" if enabled else "paused"), view)
+
+
+@tool
+def delete_auto_reply(auto_reply_id: int) -> dict:
+    """Delete an auto-reply by its number. Example: "stop the auto-reply" -> list_auto_replies, then this."""
+    view = auto_reply_view(_auto_reply_or_error(auto_reply_id))
+    db.delete_auto_reply(auto_reply_id)
+    return result(render("chat/auto_reply_changed.md", ar=view, action="deleted"), view)
 
 
 # --- helpers used by the UI API (not exposed to the model) ---

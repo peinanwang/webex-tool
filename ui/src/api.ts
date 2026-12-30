@@ -9,6 +9,7 @@ export interface Message {
   mentioned_me: boolean; focus_on: boolean; notified: boolean; feedback: Feedback;
 }
 export interface Rule { id: number; category: "high" | "regular"; match_type: string; value: string; enabled: boolean; label: string; name?: string; source?: string }
+export interface AutoReply { id: number; match_type: string; value: string; reply: string; focus_only: boolean; enabled: boolean }
 export interface ProfileProposal { groups: { label: string; keywords: string[] }[]; people: { name: string; email: string }[]; spaces: { name: string; title: string }[] }
 export interface ProfileData { profile: string; ai_triage_on: boolean; pending: ProfileProposal | null; profile_rules: Rule[]; proposed?: boolean }
 export interface Card {
@@ -73,6 +74,10 @@ export const api = {
   profile: () => request<ProfileData>("GET", "/focus-profile"),
   setProfile: (text: string) => request<ProfileData>("PUT", "/focus-profile", { text }),
   applyProfile: () => request<Rule[]>("POST", "/focus-profile/apply"),
+  autoReplies: () => request<{ auto_replies: AutoReply[]; cooldown_hours: number }>("GET", "/auto-replies"),
+  addAutoReply: (a: { reply: string; match_type: string; value: string; focus_only: boolean }) => request<AutoReply>("POST", "/auto-replies", a),
+  setAutoReplyEnabled: (id: number, enabled: boolean) => request<AutoReply>("PATCH", `/auto-replies/${id}`, { enabled }),
+  deleteAutoReply: (id: number) => request<AutoReply>("DELETE", `/auto-replies/${id}`),
 
   chat: () => request<ChatTurn[]>("GET", "/chat"),
   send: (text: string) => request<ChatTurn>("POST", "/chat", { text }),

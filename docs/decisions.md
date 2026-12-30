@@ -15,6 +15,7 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 - **Q5** How is a desktop app distributed and approved in an enterprise (software center / MDM, code signing, security review)? *(2026-12-16)*
 - **Q6** Is polling at 2 s safe from HTTP 429 over a full day? *(2026-10-25)*
 - **Q7** May chat message content be sent to the approved LLM gateway, and under what conditions (data classes allowed, spaces excluded, redaction, logging, who reviews)? Applies to AI triage, summaries, and AI search alike. *(2026-12-30)*
+- **Q8** Are automated replies sent as a person (auto-replies, D-19) allowed by the organization's messaging policy? *(2026-12-30)*
 
 ## Log
 
@@ -95,3 +96,9 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 - Search (next): the AI decides what to search, local full-text search finds it (see the 2026-12-30 discussion).
 *Why:* per-message AI is the main cost at enterprise scale and sends every message to the LLM; keywords are free, instant, private, and predictable. A daily summary per user is a fixed cost nobody asked for.
 *Trade-off:* keywords miss messages phrased in ways nobody listed. Mitigations: the AI proposes many variants (both languages), the user can add words, and `AI_TRIAGE=on` brings back per-message AI where cost allows.
+
+### D-19 · 2026-12-30 · Active
+**Auto-replies, sent as the user through the integration, with strict guards.** Default trigger: a 1:1 message or an @mention while focus is on. Optional sender / space / keyword triggers, and "always" (not only during focus).
+*Guards:* every reply starts with "🤖" and the app never answers a message that starts with it (two users of the app would otherwise answer each other forever); one reply per person per space every `AUTO_REPLY_COOLDOWN_HOURS` (4); never in the assistant space or to the user's own messages; never quotes the incoming message; no AI.
+*Why:* Webex has no auto-reply of its own (its status message is only displayed), and a short "I'm focusing until 3pm" answer reduces follow-up pings. The marker makes clear it wasn't typed by the person.
+*Open:* whether automated messages sent as a person are allowed by an organization's policy (Q8).

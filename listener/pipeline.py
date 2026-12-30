@@ -16,7 +16,7 @@ active spaces (a quick test without webhooks or polling).
 """
 
 from listener import assistant
-from shared import config, db, events, focus, notifier, triage_ai
+from shared import auto_reply, config, db, events, focus, notifier, triage_ai
 from shared import webex_client as wx
 from shared.assistant_space import room_id as assistant_room_id
 from shared.log import log
@@ -125,6 +125,8 @@ def process_message(message_id: str, message: dict | None = None) -> str:
         delivered = notifier.notify(row)  # failures are logged inside; the message is stored either way
         if not delivered:
             log(f"[warn] no notify channel worked for {row['id']} (NOTIFY_CHANNELS={','.join(config.NOTIFY_CHANNELS)})")
+    if row["category"] != "self":
+        auto_reply.maybe_reply(row)  # answers as A if one of A's auto-replies matches (guards inside)
     events.publish("message_stored", message_view(db.get_message(row["id"])))
     return row["category"]
 

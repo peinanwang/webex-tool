@@ -71,6 +71,13 @@ def serve() -> None:
         raise RuntimeError("sandbox: Webex is not connected")
     wx.user_request = no_webex
 
+    # Auto-replies would be posted into the sender's space: print them instead, so you can see them.
+    from shared import auto_reply
+    def show_post(markdown, room_id):
+        print(f"\n  [would send to {room_id}] {markdown}", flush=True)
+        return {"id": f"sandbox-post-{now_webex_utc()}"}
+    auto_reply.wx = type("FakeWebex", (), {"user_send": staticmethod(show_post)})
+
     _seed(db, focus, summary, tools, pipeline)
 
     class Incoming(BaseModel):

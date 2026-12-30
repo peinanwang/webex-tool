@@ -133,6 +133,35 @@ class RuleTestBody(BaseModel):
     mentioned: bool = False
 
 
+# --- auto-replies ---
+
+class AutoReplyBody(BaseModel):
+    reply: str
+    match_type: str = "direct_or_mention"
+    value: str = ""
+    focus_only: bool = True
+
+
+@router.get("/auto-replies")
+def get_auto_replies():
+    return _run("list_auto_replies")["data"]
+
+
+@router.post("/auto-replies")
+def post_auto_reply(body: AutoReplyBody):
+    return _run("add_auto_reply", **body.model_dump())["data"]
+
+
+@router.patch("/auto-replies/{auto_reply_id}")
+def patch_auto_reply(auto_reply_id: int, body: RuleEnabledBody):
+    return _run("set_auto_reply_enabled", auto_reply_id=auto_reply_id, enabled=body.enabled)["data"]
+
+
+@router.delete("/auto-replies/{auto_reply_id}")
+def remove_auto_reply(auto_reply_id: int):
+    return _run("delete_auto_reply", auto_reply_id=auto_reply_id)["data"]
+
+
 @router.post("/rules/test")
 def test_rule(body: RuleTestBody):
     return _run("test_rule", **body.model_dump())["data"]
