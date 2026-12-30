@@ -14,4 +14,5 @@ Template for a new note: **TL;DR** → the concepts → trade-offs (a table if u
 | [desktop-apps.md](desktop-apps.md) | Electron vs. Tauri vs. native, sidecar processes, packaging, code signing, auto-update, enterprise distribution | 2026-12-16 |
 | [data-on-device.md](data-on-device.md) | Encryption at rest, SQLCipher, OS keychains, retention, data minimization, legal hold / e-discovery | 2026-12-16 |
 | [local-storage-sizing.md](local-storage-sizing.md) | How much disk a local message store needs, how to estimate it, retention, SQLite `VACUUM` | 2026-12-30 |
+| [sandboxes-and-fakes.md](sandboxes-and-fakes.md) | What the UI sandbox really is: temp data, a cut-off external service, an injection point; fakes, stubs, mocks | 2026-12-30 |
 | [search-and-rag.md](search-and-rag.md) | Full-text search (FTS5), embeddings, hybrid search, RAG, citations against hallucination | 2026-12-16 |
