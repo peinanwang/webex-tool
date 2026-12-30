@@ -81,3 +81,7 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 *Why:* proves the "everything local, LLM remote" shape quickly with no rewrite: the UI, triage, and tools are reused as-is. Storage is not a problem: about 0.8 KB per message, roughly 100 MB a year for a busy user, less with retention.
 *Alternatives:* rewrite the backend in Node inside Electron (one runtime, easier packaging, but a full rewrite); Tauri (smaller, but Rust and a less familiar stack).
 *Still open:* bundling Python (PyInstaller) or moving to Node; encrypted DB; WebSocket instead of polling; packaging and signing. Details: [discussions/2026-12-30-desktop-prototype.md](discussions/2026-12-30-desktop-prototype.md).
+
+### D-17 · 2026-12-30 · Active
+**No local models (Ollama). The LLM is always a remote OpenAI-compatible endpoint:** the OpenAI API directly for development, an OpenAI-compatible gateway elsewhere, set with `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `LLM_MODEL`.
+*Why:* small local models handled tool calling poorly in a trial, and local models may not be allowed where the app runs. The Ollama code was reverted (commit ecef99a).
