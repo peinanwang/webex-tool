@@ -47,6 +47,8 @@ The provider never connects to your computer. It tells **your browser** where to
 | Custom URL scheme | `myapp://callback` | The OS opens the app, which reads the URL | Common in desktop apps (registered by the installer). No port to clash |
 | Device code | (none) | The app shows a short code; you type it in a browser on any device | For devices with no browser; only if the provider supports it |
 
+**QR-code login** (some chat apps' desktop versions) is a fourth pattern, for a *first-party* app whose phone app is already logged in: the desktop shows a QR code holding a one-time session id and keeps asking the server (long polling) "has this session been approved?"; you scan it with the logged-in phone app and confirm; the server marks the session approved and the desktop's waiting request returns a login token. It's like device code in reverse (the trusted device approves the new one). It isn't available to a third-party app like ours: we must use the provider's OAuth.
+
 Not a webhook: a webhook is the provider's **server** calling yours (needs an address reachable from the internet). In every way above, only your own browser and app talk to each other, and all calls to the provider go outward, so firewalls and NAT don't matter.
 
 ## One integration for everyone
