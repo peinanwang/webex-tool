@@ -14,6 +14,7 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 - **Q4** Does the Webex JS SDK WebSocket (`webex.messages.listen()`) connect through a corporate proxy with TLS inspection? Is there a limit on SDK "devices" per user? *(2026-12-16)*
 - **Q5** How is a desktop app distributed and approved in an enterprise (software center / MDM, code signing, security review)? *(2026-12-16)*
 - **Q6** Is polling at 2 s safe from HTTP 429 over a full day? *(2026-10-25)*
+- **Q7** May chat message content be sent to the approved LLM gateway, and under what conditions (data classes allowed, spaces excluded, redaction, logging, who reviews)? Applies to AI triage, summaries, and AI search alike. *(2026-12-30)*
 
 ## Log
 

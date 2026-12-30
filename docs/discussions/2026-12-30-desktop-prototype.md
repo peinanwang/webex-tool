@@ -57,6 +57,21 @@ Why not hand the whole history to the AI: too many tokens, it doesn't fit the co
 
 To build: FTS5 index; improved `search_messages` (several terms, any period, more results); new `get_conversation(message_id)` for context; a prompt section on how to search; an answer template with links; optional history backfill for chosen spaces (otherwise there's little to search).
 
+### Follow-up: compliance of sending messages to the LLM
+
+Yes, it is a compliance question, but **not a new one**: AI triage and summaries already send message text to the LLM. AI search sends *less* than AI triage: only the few messages found for a question the user asked, not every message as it arrives. Searching also gives no extra access: the user only searches what they can already read.
+
+What decides it is mostly outside the app: whether the LLM gateway is approved for this kind of data (no retention, no training on it, logging, region). That's open question Q7 (and D-13 parks LLM concerns until then).
+
+Controls the app can add, whatever the answer:
+
+- **Excluded spaces**: a list of spaces whose messages are never sent to the AI (still stored and searchable locally, by keyword only).
+- **Opt-in per feature**: AI triage, AI summaries, and AI search can each be switched off; rules and keyword search still work.
+- **Send less**: only the text, sender name, and time of the top N results; no IDs, emails, or attachments.
+- **Redaction** before sending: email addresses, phone numbers, long digit strings (account / card numbers).
+- **Transparency**: every AI answer lists the messages it was given ("sources sent to AI"), and a local log records what was sent and when.
+- **Retention** covers that log too.
+
 ## Next steps
 
-User to choose: cut triage tokens (ideas 1–3 are small) or build AI-led search (above).
+User to choose: cut triage tokens (ideas 1–3 are small) or build AI-led search (above), with the controls listed here.
