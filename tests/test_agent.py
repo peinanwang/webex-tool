@@ -117,9 +117,10 @@ def test_rule_command(quiet):
 
 def test_profile_command_saves_text_verbatim(quiet):
     shown = agent.reply("/profile")[0]
-    assert "What I pay attention to" in shown and "Learned from** 0 corrections" in shown
+    assert "What I pay attention to" in shown and "no AI reads incoming messages" in shown
     out = agent.reply("/profile Only PROD outages are urgent; Questions can wait.")[0]
-    assert "✅ Updated" in out and "Only PROD outages are urgent; Questions can wait." in out
+    assert "✅ Saved your focus profile" in out and "Only PROD outages are urgent; Questions can wait." in out
+    assert "couldn't reach the AI" in out  # no key in tests: text saved, no rules proposed
     agent.reply("/watch outage")
     assert '"outage"' in agent.reply("/profile")[0]
 

@@ -67,7 +67,8 @@ AGENT_MAX_STEPS = int(os.getenv("AGENT_MAX_STEPS", "5"))
 AGENT_HISTORY_TURNS = int(os.getenv("AGENT_HISTORY_TURNS", "20"))
 
 # --- AI triage (messages no rule matched) ---
-AI_TRIAGE = _flag("AI_TRIAGE", "on")
+# Off by default (D-18): incoming messages are matched by rules and keywords only, no AI per message.
+AI_TRIAGE = _flag("AI_TRIAGE", "off")
 TRIAGE_MODEL = os.getenv("TRIAGE_MODEL", "") or LLM_MODEL
 TRIAGE_TIMEOUT = float(os.getenv("TRIAGE_TIMEOUT", "8"))
 
@@ -75,7 +76,8 @@ TRIAGE_TIMEOUT = float(os.getenv("TRIAGE_TIMEOUT", "8"))
 # Delete stored messages older than this many days (0 = keep everything). Checked at startup and daily.
 RETENTION_DAYS = int(os.getenv("RETENTION_DAYS", "0"))
 
-EOD_ENABLED = _flag("EOD_ENABLED", "on")
+# Off by default (D-18): summaries are made when the user asks (and when focus mode ends).
+EOD_ENABLED = _flag("EOD_ENABLED", "off")
 EOD_TIME = os.getenv("EOD_TIME", "23:59")
 EOD_SCOPE = os.getenv("EOD_SCOPE", "all")
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "outbox")

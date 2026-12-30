@@ -133,7 +133,10 @@ chat/focus_profile.md:
     - {id: 2, value: outage, category: high, enabled: true}
     - {id: 3, value: urgent, category: high, enabled: false}
   topics:
-    - {id: 5, value: the Q3 launch, category: high, enabled: true}
+    - {id: 5, value: "q3 launch, launch date", name: the Q3 launch, category: high, enabled: true}
+  profile_rules:
+    - {id: 7, category: high, match_type: keyword, value: "outage, prod down, 宕机", name: outages, many: true, enabled: true}
+  pending: null
   corrections: 7
 
 chat/answer.md:
@@ -231,11 +234,33 @@ chat/watch_list.md:
     - {id: 2, value: outage, category: high, enabled: true}
     - {id: 4, value: lunch, category: regular, enabled: false}
   topics:
-    - {id: 5, value: the Q3 launch, category: high, enabled: true}
+    - {id: 5, value: "q3 launch, launch date", name: the Q3 launch, category: high, enabled: true}
 
 chat/watch_added.md:
-  rule: {id: 6, match_type: keyword, value: outage, category: high, enabled: true}
+  rule: {id: 6, match_type: keyword, value: "q3 launch, launch date, q3发布", name: the Q3 launch, many: true, category: high, enabled: true}
   already: false
+
+chat/profile_proposal.md:
+  profile: Outages and anything from Bob are urgent; social chat isn't.
+  proposed: true
+  pending:
+    groups:
+      - {label: outages, keywords: [outage, prod down, 宕机, 挂了, sev1]}
+    people:
+      - {name: Bob, email: bob@example.com}
+      - {name: Dana, email: ""}
+    spaces:
+      - {name: release, title: Release Team}
+  profile_rules:
+    - {id: 3, category: high, match_type: keyword, value: "outage, down", name: outages, many: true, enabled: true}
+
+chat/profile_applied.md:
+  rules:
+    - {id: 7, category: high, match_type: keyword, value: "outage, prod down, 宕机", name: outages, many: true, enabled: true}
+    - {id: 8, category: high, match_type: sender, value: bob@example.com, name: Bob, many: false, enabled: true}
+
+prompts/keywords.md:
+  kind: profile
 
 chat/watch_removed.md:
   rules:

@@ -59,7 +59,9 @@ CREATE TABLE IF NOT EXISTS rules (
     match_type TEXT NOT NULL CHECK (match_type IN ('sender', 'space', 'keyword', 'mention', 'topic')),
     value      TEXT NOT NULL DEFAULT '',
     enabled    INTEGER NOT NULL DEFAULT 1,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    label      TEXT NOT NULL DEFAULT '',  -- readable name for a many-keyword rule (topic, profile group)
+    source     TEXT NOT NULL DEFAULT ''   -- '' = made by the user; 'profile' = from the focus profile
 );
 """
 
@@ -144,7 +146,13 @@ DROP TABLE rules_old;
 
 
 # Columns added after a table first shipped: (table, column, definition).
-ADDED_COLUMNS = [("messages", "person_name", "TEXT")]
+ADDED_COLUMNS = [
+    ("messages", "person_name", "TEXT"),
+    # label: a readable name for a keyword rule with many alternatives (a topic, a profile group).
+    # source: '' = made by the user; 'profile' = proposed from the focus profile (replaced together).
+    ("rules", "label", "TEXT NOT NULL DEFAULT ''"),
+    ("rules", "source", "TEXT NOT NULL DEFAULT ''"),
+]
 
 
 def connect() -> sqlite3.Connection:
@@ -430,14 +438,20 @@ def validate_rule(category: str, match_type: str, value: str = "") -> tuple[str,
     return category, match_type, value
 
 
-def add_rule(category: str, match_type: str, value: str = "") -> dict:
+def add_rule(category: str, match_type: str, value: str = "", label: str = "", source: str = "") -> dict:
     """Validate and store a rule. Raises ValueError with a readable message on bad input."""
     category, match_type, value = validate_rule(category, match_type, value)
     with connect() as conn:
-        cur = conn.execute("INSERT INTO rules (category, match_type, value) VALUES (?, ?, ?)",
-                           (category, match_type, value))
+        cur = conn.execute("INSERT INTO rules (category, match_type, value, label, source) VALUES (?, ?, ?, ?, ?)",
+                           (category, match_type, value, label.strip(), source))
         row = conn.execute("SELECT * FROM rules WHERE id = ?", (cur.lastrowid,)).fetchone()
     return dict(row)
+
+
+def delete_rules_from(source: str) -> int:
+    """Delete every rule with this source (e.g. the old profile rules before new ones are saved)."""
+    with connect() as conn:
+        return conn.execute("DELETE FROM rules WHERE source = ?", (source,)).rowcount
 
 
 def delete_rule(rule_id: int) -> bool:

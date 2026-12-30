@@ -18,10 +18,10 @@ from typing import Callable, Literal
 
 from pydantic import ValidationError, create_model
 
-from shared import db, focus, summary, triage_ai
+from shared import db, focus, profile_rules, summary, triage_ai
 from shared.log import log
 from shared.notifier import message_card
-from shared.rules import describe, evaluate
+from shared.rules import describe, evaluate, keyword_terms
 from shared.templates import render
 from shared.timeutil import describe_period, now_webex_utc, parse_webex, period_bounds, short_local, to_webex_utc
 
@@ -95,7 +95,9 @@ def result(display: str, data=None, cards: list | None = None) -> dict:
 
 def rule_view(rule: dict) -> dict:
     return {"id": rule["id"], "category": rule["category"], "match_type": rule["match_type"],
-            "value": rule["value"], "enabled": bool(rule["enabled"]), "label": describe(rule)}
+            "value": rule["value"], "enabled": bool(rule["enabled"]), "label": describe(rule),
+            "name": rule.get("label") or "", "source": rule.get("source") or "",
+            "many": len(keyword_terms(rule["value"])) > 1 if rule["match_type"] == "keyword" else False}
 
 
 def rule_card(rule: dict) -> dict:
@@ -177,10 +179,13 @@ def add_rule(category: Literal["high", "regular"],
     """Add a triage rule. category: 'high' (notify me) or 'regular' (hold for the summary).
     match_type: 'sender' (value = an email; use find_contacts first if you only have a name),
     'space' (value = exact space title; use find_spaces), 'keyword' (value = word in the text),
-    'mention' (no value; when I'm @mentioned), 'topic' (value = a subject in plain words, judged by AI).
-    Example: "notify me when Bob writes" -> find_contacts("Bob"), then add_rule("high", "sender", "bob@x.com")."""
+    'mention' (no value; when I'm @mentioned), 'topic' (value = a subject in plain words; the AI turns it
+    into keywords once). Example: "notify me when Bob writes" -> find_contacts("Bob"), then add_rule("high", "sender", "bob@x.com")."""
     try:
-        rule = db.add_rule(category, match_type, value)
+        if match_type == "topic" and value.strip():  # stored as keywords, so messages are matched without AI
+            rule = db.add_rule(category, "keyword", ", ".join(profile_rules.expand_topic(value)), label=value)
+        else:
+            rule = db.add_rule(category, match_type, value)
     except ValueError as exc:
         raise ToolError(str(exc)) from None
     view = rule_view(rule)
@@ -335,15 +340,18 @@ def email_summary(summary_id: int) -> dict:
 # === What I pay attention to: focus profile, watched keywords and topics ===
 
 def _watches() -> dict:
-    """Keyword and topic rules (what A explicitly watches for), split by kind."""
+    """What A watches for, besides who-sent-it rules: single keywords, topics (a keyword rule with a
+    label, made from a phrase), and the rules made from the focus profile."""
     rules = [rule_view(r) for r in db.list_rules() if r["match_type"] in ("keyword", "topic")]
-    return {"keywords": [r for r in rules if r["match_type"] == "keyword"],
-            "topics": [r for r in rules if r["match_type"] == "topic"]}
+    mine = [r for r in rules if r["source"] != "profile"]
+    return {"keywords": [r for r in mine if r["match_type"] == "keyword" and not r["name"]],
+            "topics": [r for r in mine if r["match_type"] == "topic" or r["name"]],
+            "profile_rules": [rule_view(r) for r in db.list_rules() if r.get("source") == "profile"]}
 
 
 def _profile_data() -> dict:
     return {"profile": triage_ai.get_profile(), "ai_triage_on": triage_ai.enabled(),
-            "corrections": db.count_feedback(), **_watches()}
+            "corrections": db.count_feedback(), "pending": profile_rules.get_pending(), **_watches()}
 
 
 @tool
@@ -356,13 +364,26 @@ def get_focus_profile() -> dict:
 
 @tool
 def set_focus_profile(text: str) -> dict:
-    """Replace my focus profile. Example: "outages and anything from my manager are urgent; social
-    chat isn't". Keep the user's own words as much as possible."""
+    """Save my focus profile (what's urgent to me, in my words) and propose keyword/people rules from it.
+    Nothing changes until I confirm with apply_focus_profile. Keep the user's own words.
+    Example: "outages and anything from Bob are urgent; social chat isn't"."""
     if len(text.strip()) < 10:
         raise ToolError("The focus profile should be a sentence or two about what's urgent for you.")
     triage_ai.set_profile(text)
-    data = _profile_data()
-    return result(render("chat/focus_profile.md", updated=True, **data), data)
+    proposal = profile_rules.propose(text)  # one AI call now; incoming messages are then matched without AI
+    data = {**_profile_data(), "proposed": proposal is not None}
+    return result(render("chat/profile_proposal.md", **data), data)
+
+
+@tool
+def apply_focus_profile() -> dict:
+    """Save the rules proposed from my focus profile (replaces earlier profile rules). Call it only
+    after I said yes to the proposal. Example: "yes, save them"."""
+    rules = profile_rules.apply_pending()
+    if rules is None:
+        raise ToolError("There's no proposal to save. Describe what's urgent to you first, e.g. /profile outages and anything from Bob.")
+    views = [rule_view(r) for r in rules]
+    return result(render("chat/profile_applied.md", rules=views), views, [rule_card(r) for r in rules[:5]])
 
 
 @tool
@@ -385,11 +406,21 @@ def list_watches() -> dict:
 
 @tool
 def watch(text: str, kind: Literal["keyword", "topic"] = "keyword") -> dict:
-    """Always notify me about messages with this keyword (exact text, case-insensitive) or about this
-    topic (judged by AI). Example: "watch for the word outage" -> watch("outage");
-    "tell me about anything on the Q3 launch" -> watch("the Q3 launch", "topic")."""
+    """Always notify me about messages with this keyword (whole word, case-insensitive) or about this
+    topic (the AI turns it into a list of keywords once). Example: "watch for the word outage" ->
+    watch("outage"); "tell me about anything on the Q3 launch" -> watch("the Q3 launch", "topic")."""
     text = text.strip()
-    existing = next((r for r in db.list_rules() if r["match_type"] == kind and r["value"].lower() == text.lower()), None)
+    if not text:
+        raise ToolError("Tell me the word or topic to watch, e.g. /watch outage")
+    if kind == "topic":
+        existing = next((r for r in db.list_rules() if r.get("label", "").lower() == text.lower()
+                         and r["match_type"] == "keyword"), None)
+        if not existing:
+            rule = db.add_rule("high", "keyword", ", ".join(profile_rules.expand_topic(text)), label=text)
+            view = rule_view(rule)
+            return result(render("chat/watch_added.md", rule=view, already=False), view, [rule_card(rule)])
+    else:
+        existing = next((r for r in db.list_rules() if r["match_type"] == kind and r["value"].lower() == text.lower()), None)
     if existing:
         if not existing["enabled"]:
             db.set_rule_enabled(existing["id"], True)
@@ -406,8 +437,9 @@ def watch(text: str, kind: Literal["keyword", "topic"] = "keyword") -> dict:
 @tool
 def unwatch(text: str) -> dict:
     """Stop watching a keyword or topic (removes that keyword/topic rule). Example: "stop watching outage"."""
-    matches = [r for r in db.list_rules()
-               if r["match_type"] in ("keyword", "topic") and r["value"].lower() == text.strip().lower()]
+    wanted = text.strip().lower()
+    matches = [r for r in db.list_rules() if r["match_type"] in ("keyword", "topic")
+               and wanted in (r["value"].lower(), (r.get("label") or "").lower())]
     if not matches:
         raise ToolError(f"You're not watching \"{text.strip()}\". Type /watch to see what you're watching.")
     for r in matches:

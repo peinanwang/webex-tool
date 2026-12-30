@@ -2,7 +2,7 @@
   Reply to "/watch" (no word) or "what am I watching?".
   Placeholders:
     keywords: watched keywords; each has id, value, category, enabled
-    topics: watched topics (judged by AI); each has id, value, category, enabled
+    topics: watched topics; each has id, value (its keywords), name (the topic; empty for old AI-judged topics), category, enabled
 #}
 {% if not keywords and not topics %}
 You're not watching any keywords or topics yet. Try `/watch outage` or `/topic the Q3 launch`.
@@ -13,7 +13,7 @@ You're not watching any keywords or topics yet. Try `/watch outage` or `/topic t
 
 {% endfor %}
 {% for t in topics %}
-- 🧠 **{{ t.value }}** (topic, judged by AI, rule #{{ t.id }}){% if t.category == "regular" %} → Regular{% endif %}{% if not t.enabled %} _(paused)_{% endif %}
+- 🧠 {% if t.get("name") %}**{{ t.name }}** (topic, rule #{{ t.id }}): {{ t.value }}{% else %}**{{ t.value }}** (topic, judged by AI, rule #{{ t.id }}){% endif %}{% if t.category == "regular" %} → Regular{% endif %}{% if not t.enabled %} _(paused)_{% endif %}
 
 {% endfor %}
 

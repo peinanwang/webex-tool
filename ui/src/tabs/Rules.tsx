@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
-import { api, type Contact, type Preview, type Rule, type Space } from "../api";
+import { api, type Contact, type Preview, type ProfileData, type Rule, type Space } from "../api";
 import { Button, CategoryChip, ErrorNote, PageHeader, Toggle } from "../components/Chips";
 import { copy } from "../copy";
 import { useRoute } from "../router";
 
 const MATCH_TYPES = ["sender", "space", "keyword", "mention", "topic"] as const;
 
-function ruleText(r: Pick<Rule, "match_type" | "value">) {
+function ruleText(r: Pick<Rule, "match_type" | "value" | "name">) {
+  if (r.match_type === "keyword" && r.name) return <>Messages about <b>{r.name}</b> <span className="text-xs text-muted">({r.value})</span></>;
   switch (r.match_type) {
     case "sender": return <>Messages from <b>{r.value}</b></>;
     case "space": return <>Anything in <b>{r.value}</b></>;
@@ -44,7 +45,7 @@ export function RulesTab() {
         </section>
         <NewRule key={JSON.stringify(params)} initial={params} onSaved={load} />
         <TryIt />
-        <Profile />
+        <Profile onSaved={load} />
       </div>
     </div>
   );
@@ -155,21 +156,51 @@ function TryIt() {
   );
 }
 
-function Profile() {
+// The focus profile: the user describes what's urgent; the AI suggests keyword/people/space rules once;
+// nothing is saved until "Save these rules". Incoming messages are then matched by keywords, no AI.
+function Profile({ onSaved }: { onSaved: () => void }) {
   const [text, setText] = useState("");
-  const [state, setState] = useState<{ aiOn: boolean; saved: boolean; error: string | null }>({ aiOn: false, saved: false, error: null });
-  useEffect(() => { api.profile().then((p) => { setText(p.profile); setState((s) => ({ ...s, aiOn: p.ai_triage_on })); }); }, []);
+  const [data, setData] = useState<ProfileData | null>(null);
+  const [state, setState] = useState<{ busy: boolean; applied: boolean; noAi: boolean; error: string | null }>({ busy: false, applied: false, noAi: false, error: null });
+  useEffect(() => { api.profile().then((p) => { setText(p.profile); setData(p); }); }, []);
+  const run = async (fn: () => Promise<void>) => {
+    setState({ busy: true, applied: false, noAi: false, error: null });
+    try { await fn(); } catch (e) { setState({ busy: false, applied: false, noAi: false, error: (e as Error).message }); }
+  };
+  const pending = data?.pending;
   return (
     <section className="rounded-xl border border-line bg-panel p-5">
       <h2 className="font-semibold">{copy.rules.profileTitle}</h2>
-      <p className="mb-3 text-sm text-muted">{copy.rules.profileHint}{!state.aiOn && " (AI triage is off right now: no OpenAI key, or AI_TRIAGE=off.)"}</p>
-      <textarea className="h-24 w-full rounded-lg border border-line p-3 text-sm" value={text} onChange={(e) => { setText(e.target.value); setState({ ...state, saved: false }); }} />
+      <p className="mb-3 text-sm text-muted">{copy.rules.profileHint}</p>
+      <textarea className="h-24 w-full rounded-lg border border-line p-3 text-sm" value={text} onChange={(e) => setText(e.target.value)} />
       <div className="mt-2 flex items-center gap-2">
-        <Button kind="primary" onClick={async () => {
-          try { await api.setProfile(text); setState({ ...state, saved: true, error: null }); } catch (e) { setState({ ...state, error: (e as Error).message }); }
-        }}>{copy.rules.profileSave}</Button>
-        {state.saved && <span className="text-sm text-ok">✓ Saved</span>}
+        <Button kind="primary" disabled={state.busy} onClick={() => run(async () => {
+          const p = await api.setProfile(text);
+          setData(p);
+          setState({ busy: false, applied: false, noAi: !p.proposed, error: null });
+        })}>{copy.rules.profileSave}</Button>
+        {data && data.profile_rules.length > 0 && <span className="text-xs text-muted">{data.profile_rules.length} {copy.rules.profileCurrent}</span>}
       </div>
+      {state.noAi && <p className="mt-2 text-sm text-muted">{copy.rules.profileNoAi}</p>}
+      {pending && (
+        <div className="mt-3 rounded-lg border border-line p-3 text-sm">
+          <p className="mb-2 font-medium">{copy.rules.profileProposal}</p>
+          <ul className="list-disc space-y-1 pl-5">
+            {pending.groups.map((g) => <li key={g.label}><b>{g.label}</b>: {g.keywords.join(", ")}</li>)}
+            {pending.people.map((p) => <li key={p.name}>{copy.rules.profileFrom} <b>{p.name}</b> {p.email ? `(${p.email})` : <i className="text-muted">({copy.rules.profileSkipped})</i>}</li>)}
+            {pending.spaces.map((s) => <li key={s.name}>{copy.rules.profileIn} <b>{s.title || s.name}</b> {!s.title && <i className="text-muted">({copy.rules.profileSkipped})</i>}</li>)}
+          </ul>
+          <div className="mt-3">
+            <Button kind="primary" disabled={state.busy} onClick={() => run(async () => {
+              await api.applyProfile();
+              setData(await api.profile());
+              setState({ busy: false, applied: true, noAi: false, error: null });
+              onSaved();
+            })}>{copy.rules.profileApply}</Button>
+          </div>
+        </div>
+      )}
+      {state.applied && <p className="mt-2 text-sm text-ok">{copy.rules.profileApplied}</p>}
       <div className="mt-2"><ErrorNote error={state.error} /></div>
     </section>
   );

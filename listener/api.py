@@ -162,7 +162,12 @@ class ProfileBody(BaseModel):
 
 @router.get("/focus-profile")
 def get_profile():
-    return {"profile": triage_ai.get_profile(), "ai_triage_on": triage_ai.enabled()}
+    return _run("get_focus_profile")["data"]
+
+
+@router.post("/focus-profile/apply")
+def apply_profile():
+    return _run("apply_focus_profile")["data"]
 
 
 @router.put("/focus-profile")
