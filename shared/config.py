@@ -72,6 +72,9 @@ TRIAGE_MODEL = os.getenv("TRIAGE_MODEL", "") or LLM_MODEL
 TRIAGE_TIMEOUT = float(os.getenv("TRIAGE_TIMEOUT", "8"))
 
 # --- Summaries & email (email is mocked: written to OUTBOX_DIR) ---
+# Delete stored messages older than this many days (0 = keep everything). Checked at startup and daily.
+RETENTION_DAYS = int(os.getenv("RETENTION_DAYS", "0"))
+
 EOD_ENABLED = _flag("EOD_ENABLED", "on")
 EOD_TIME = os.getenv("EOD_TIME", "23:59")
 EOD_SCOPE = os.getenv("EOD_SCOPE", "all")

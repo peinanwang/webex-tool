@@ -75,3 +75,9 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 **Add a minimal version in `mini/`: standard library only, personal access token, slash commands, optional AI.**
 *Why:* a version that runs anywhere Python 3.11 runs (no package installs, works behind a proxy with a CA bundle), small enough to read in one sitting and to rebuild from. The full app stays the reference design.
 *Trade-offs:* the token expires after ~12 h; no UI, no natural-language rule changes; wording in `mini/text.toml` (TOML, not Jinja) to avoid a dependency.
+
+### D-16 · 2026-12-30 · Active
+**First step toward D-12: an Electron desktop app (`desktop/`) that wraps the existing Python app as a sidecar.** Messages stay in local SQLite; only AI calls go to the remote LLM. Alerts become native notifications from the app (`DESKTOP_NOTIFIER=electron` → `desktop_alert` SSE event). New `RETENTION_DAYS` setting bounds storage.
+*Why:* proves the "everything local, LLM remote" shape quickly with no rewrite: the UI, triage, and tools are reused as-is. Storage is not a problem: about 0.8 KB per message, roughly 100 MB a year for a busy user, less with retention.
+*Alternatives:* rewrite the backend in Node inside Electron (one runtime, easier packaging, but a full rewrite); Tauri (smaller, but Rust and a less familiar stack).
+*Still open:* bundling Python (PyInstaller) or moving to Node; encrypted DB; WebSocket instead of polling; packaging and signing. Details: [discussions/2026-12-30-desktop-prototype.md](discussions/2026-12-30-desktop-prototype.md).

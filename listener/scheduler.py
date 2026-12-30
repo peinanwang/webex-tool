@@ -10,7 +10,7 @@ Manual run (e.g. to test without waiting until midnight):
     python -m scripts.run_eod 2026-10-25   # a specific day
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -46,11 +46,29 @@ def catch_up() -> None:
         day += timedelta(days=1)
 
 
+def prune_old_messages() -> int:
+    """Retention (RETENTION_DAYS): delete messages older than N days, so the database stays small."""
+    if config.RETENTION_DAYS <= 0:
+        return 0
+    cutoff = datetime.now(timezone.utc) - timedelta(days=config.RETENTION_DAYS)
+    removed = db.delete_messages_before(cutoff.strftime("%Y-%m-%dT%H:%M:%S.000Z"))
+    if removed:
+        log(f"[retention] deleted {removed} messages older than {config.RETENTION_DAYS} days")
+    return removed
+
+
 def start() -> BackgroundScheduler | None:
-    if not config.EOD_ENABLED:
+    if not config.EOD_ENABLED and config.RETENTION_DAYS <= 0:
         return None
-    hour, minute = (int(x) for x in config.EOD_TIME.split(":"))
     scheduler = BackgroundScheduler()
+    if config.RETENTION_DAYS > 0:
+        scheduler.add_job(prune_old_messages, id="retention_now")  # once, right away
+        scheduler.add_job(prune_old_messages, CronTrigger(hour=3, minute=17), id="retention_daily",
+                          misfire_grace_time=6 * 3600, coalesce=True)
+    if not config.EOD_ENABLED:
+        scheduler.start()
+        return scheduler
+    hour, minute = (int(x) for x in config.EOD_TIME.split(":"))
     # misfire_grace_time: if the Mac wakes up a little late, still run (up to 1 hour late).
     scheduler.add_job(_run_today, CronTrigger(hour=hour, minute=minute), id="end_of_day",
                       misfire_grace_time=3600, coalesce=True)

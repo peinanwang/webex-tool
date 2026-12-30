@@ -49,7 +49,8 @@ def serve() -> None:
     shutil.copytree(root / "templates", tmp / "templates", ignore=shutil.ignore_patterns("_defaults"))
     # Must be set before any shared.* import, because shared/config.py reads them once.
     os.environ.update(DB_PATH=str(tmp / "sandbox.db"), OUTBOX_DIR=str(tmp / "outbox"),
-                      TEMPLATES_DIR=str(tmp / "templates"), DESKTOP_NOTIFIER="off",
+                      TEMPLATES_DIR=str(tmp / "templates"),
+                      DESKTOP_NOTIFIER=os.environ.get("DESKTOP_NOTIFIER", "off"),  # "electron" to test desktop/
                       UI_URL=f"http://localhost:{PORT}", LISTENER_MODE="polling", EOD_ENABLED="off")
     sys.path.insert(0, str(root))
 

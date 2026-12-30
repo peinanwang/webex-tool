@@ -19,6 +19,7 @@ Then read only what the task needs:
 | Hands-on checks with real accounts | [`VERIFY.md`](VERIFY.md), demo script in [`DEMO.md`](DEMO.md) |
 | Concepts explained (networking, OAuth, desktop apps, search, …) | [`learn/`](learn/) |
 | The smallest working version (start here to rebuild) | [`../mini/README.md`](../mini/README.md) |
+| The desktop app prototype (Electron) | [`../desktop/README.md`](../desktop/README.md) |
 
 ## Folder map
 

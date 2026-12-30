@@ -146,3 +146,25 @@ def test_reset_restarts_rule_numbering(tmp_db):
     assert db.add_rule("high", "keyword", "c")["id"] == 3  # plain delete keeps counting
     db.delete_all_rules(restart_numbering=True)
     assert db.add_rule("high", "keyword", "d")["id"] == 1
+
+
+def test_retention_deletes_only_old_messages(tmp_db, monkeypatch):
+    from listener import scheduler
+    from shared import config
+    db.insert_message(make_message(id="old", created="2020-01-01T00:00:00.000Z"))
+    db.insert_message(make_message(id="new", created="2999-01-01T00:00:00.000Z"))
+    monkeypatch.setattr(config, "RETENTION_DAYS", 0)
+    assert scheduler.prune_old_messages() == 0  # 0 = keep everything
+    monkeypatch.setattr(config, "RETENTION_DAYS", 30)
+    assert scheduler.prune_old_messages() == 1
+    assert not db.message_exists("old") and db.message_exists("new")
+
+
+def test_electron_backend_publishes_desktop_alert(monkeypatch):
+    from shared import config, desktop_notify, events
+    sent = []
+    monkeypatch.setattr(config, "DESKTOP_NOTIFIER", "electron")
+    monkeypatch.setattr(events, "publish", lambda kind, data=None: sent.append((kind, data)))
+    assert desktop_notify.show("Bob · Team", "prod is down", "http://localhost:8000/#/triage?msg=1")
+    assert sent == [("desktop_alert", {"title": "Bob · Team", "body": "prod is down",
+                                       "url": "http://localhost:8000/#/triage?msg=1"})]

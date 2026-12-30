@@ -46,6 +46,7 @@ I'm new to FastAPI, MCP, webhooks, LLM tool calling, React, and SSE (comfortable
 - `ui/` — React + Vite + TypeScript + Tailwind. Tabs: Assistant, Triage, Rules, Summaries, Templates.
 - `scripts/` — `login.py`, `seed_rules.py`, `reset_demo.py`, `setup_assistant_space.py`, `run_eod.py`, `eval_triage.py`, `eval_assistant.py`.
 - `mini/` — a separate, standard-library-only minimal version (polling + rules + focus alerts + slash commands; wording in `mini/text.toml`). Keep it small and dependency-free; see `mini/README.md`.
+- `desktop/` — Electron prototype: starts `python -m listener` as a child process, shows the UI in a window, tray icon, native alerts via the `desktop_alert` SSE event (`DESKTOP_NOTIFIER=electron`). Labels in `desktop/copy.json`; see `desktop/README.md`.
 - `data/focus.db` (SQLite, WAL mode). `docs/` — plan, phases, design notes. `docs/archive/v1/` — superseded v1 phases.
 
 ## Stack

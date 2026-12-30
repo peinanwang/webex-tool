@@ -235,6 +235,13 @@ def message_exists(message_id: str) -> bool:
         return conn.execute("SELECT 1 FROM messages WHERE id = ?", (message_id,)).fetchone() is not None
 
 
+def delete_messages_before(created_utc: str) -> int:
+    """Retention: delete messages sent before this Webex UTC time. Returns how many went.
+    (SQLite reuses the freed space for new rows; the file itself only shrinks with VACUUM.)"""
+    with connect() as conn:
+        return conn.execute("DELETE FROM messages WHERE created < ?", (created_utc,)).rowcount
+
+
 def insert_message(row: dict) -> bool:
     """Store a message. Returns False if it was already stored (duplicate delivery)."""
     placeholders = ", ".join("?" for _ in MESSAGE_COLUMNS)

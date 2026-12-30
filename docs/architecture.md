@@ -164,7 +164,7 @@ React + Vite + TS + Tailwind in `ui/`, built to `ui/dist` and served by the list
 | Alerts | `NOTIFY_CHANNELS`, `ASSISTANT_SPACE_TITLE`, `ASSISTANT_NAME`, `DESKTOP_NOTIFIER`, `UI_URL` |
 | AI | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `LLM_MODEL`, `AI_TRIAGE`, `TRIAGE_MODEL` |
 | Summaries | `EOD_ENABLED`, `EOD_TIME`, `EOD_SCOPE`, `EMAIL_TO` |
-| Storage | `DB_PATH`, `TEMPLATES_DIR` |
+| Storage | `DB_PATH`, `TEMPLATES_DIR`, `RETENTION_DAYS` (delete messages older than N days; 0 = keep) |
 | Network | `HTTPS_PROXY`, `SSL_CERT_FILE` |
 
 ## 12. Adapting to another environment
@@ -175,7 +175,7 @@ Environment-specific parts are isolated so moving the system only touches these 
 |---|---|---|
 | LLM | OpenAI API, direct | `.env`: `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `LLM_MODEL`; only `shared/llm.py` if the gateway needs special auth or another SDK |
 | Email | Outbox folder | A new backend in `shared/emailer.py` + `EMAIL_BACKEND` |
-| Desktop alert | macOS `osascript` | `.env`: `DESKTOP_NOTIFIER` (`win11toast` on Windows) |
+| Desktop alert | macOS `osascript` | `.env`: `DESKTOP_NOTIFIER` (`win11toast` on Windows; `electron` when the desktop app shows them) |
 | Getting messages | Polling | `.env`: `LISTENER_MODE`, `POLL_INTERVAL`; a new mode only needs to call `process_message()` |
 | Network | Direct | `.env`: `HTTPS_PROXY`, `SSL_CERT_FILE` |
 | Alert channels | `assistant_space,desktop` | `.env`: `NOTIFY_CHANNELS` |
@@ -186,6 +186,10 @@ Environment-specific parts are isolated so moving the system only touches these 
 
 A standard-library-only version of the core loop (~600 lines, no `pip install`): polling → rules → @mention → optional AI triage → focus-mode alerts (assistant-space post + desktop notification) → slash commands and summaries in the assistant space. Personal access token instead of OAuth; wording and prompts in `mini/text.toml` instead of Jinja templates; no UI, tool-calling agent, MCP, or email. It's the smallest working slice of this design and a starting point for rebuilding the rest in the order above. Setup and a file-by-file map to the full app: [mini/README.md](../mini/README.md).
 
-## 14. Where it could go next
+## 14. Desktop app prototype (`desktop/`)
+
+An Electron shell around the full app (one file, `desktop/main.js`). It spawns `python -m listener` as a child process (a "sidecar") with `DESKTOP_NOTIFIER=electron`, shows the built UI (`ui/dist`) in a window, and keeps a tray icon. With that notifier, `shared/desktop_notify.show()` publishes a `desktop_alert` event `{title, body, url}` on the SSE bus instead of calling the OS; the Electron process reads `GET /api/events` and shows a native notification (click → opens `url`'s `#/…` route in the window). The tray toggles focus with `POST /api/focus` and follows `focus_changed` events. If a server already answers `/health` on the port, the app reuses it. Labels: `desktop/copy.json`. Storage is still `data/focus.db`; `RETENTION_DAYS` deletes old messages (at startup and daily at 03:17, `listener/scheduler.py`). Measured size: about 0.8 KB per message. Not done: packaging, signing, bundled Python, encryption, WebSocket. Setup: [desktop/README.md](../desktop/README.md).
+
+## 15. Where it could go next
 
 A per-user desktop app (local encrypted storage, Webex SDK WebSocket instead of polling, one org-wide integration) is the proposed production direction — not built. See decision D-12 and [discussions/2026-12-16-production-direction.md](discussions/2026-12-16-production-direction.md).
