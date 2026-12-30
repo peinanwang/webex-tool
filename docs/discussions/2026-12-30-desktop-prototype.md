@@ -21,3 +21,30 @@ Can the D-12 direction (per-user desktop app, messages stored locally, AI throug
 
 1. Run `desktop/` against real accounts on macOS: login from the tray, alerts, focus toggle from the tray.
 2. Decide the packaging route (above).
+
+---
+
+# 2026-12-30 (later) — LLM usage and search over local messages
+
+## Where the LLM is used today
+
+- **No LLM:** rules (sender, space, keyword, mention), the @mention default, slash commands, focus on/off, alerts, the Triage and Rules pages, keyword search (`search_messages`: SQL `LIKE` on sender / space / text / date).
+- **LLM:** AI triage (only if `AI_TRIAGE=on`, only for messages no rule decided and that don't @mention A), `topic` rules, chat in plain language, summaries, `explain_focus_profile`.
+- Gap: AI triage also runs while focus is **off**, when nothing would be notified. One call per message, roughly 1–1.5k input tokens (prompt + focus profile + up to 10 corrected examples).
+
+## Ideas to cut triage tokens (not built)
+
+1. Run AI triage only while focus is on (when off, store as `regular`, undecided).
+2. Cheap pre-filters before the AI: very short or emoji-only messages, "ok/thanks", automated notifications → `regular`.
+3. A cheaper model just for triage (`TRIAGE_MODEL` already exists).
+4. Batch several waiting messages into one call when it's busy.
+5. Turn repeated corrections into rules ("you marked Dana as High 4 times; make it a rule?"), so over time more messages are decided by rules.
+
+## Search ("what did X say about Y in that group?", "how did people discuss Z?")
+
+- Today: the assistant can already call `search_messages` (substring match) and answer from the results. Limits: exact substring only (misses synonyms and other wordings), defaults to today, at most 100 results, and only messages stored since the app first started (no history).
+- Proposed: (1) SQLite **FTS5** full-text index — local, free, fast, no AI; (2) optional **history backfill** from the Webex API for chosen spaces; (3) **RAG**: find the top 20–50 matching messages locally, send only those to the LLM, answer with citations (links to the messages); (4) later, embeddings for meaning-based search. Tokens are spent only per question, on the few retrieved messages, never on the whole history. See [learn/search-and-rag.md](../learn/search-and-rag.md).
+
+## Next steps
+
+User to choose: cut triage tokens (ideas 1–3 are small) or build search (FTS5 + RAG answer with citations).
