@@ -10,7 +10,7 @@
 
 **Quick commands** (instant, work even without AI):
 - `/mode` focus mode on or off? · `/mode on` · `/mode off`
-- `/profile` what I pay attention to · `/profile <your words>` change it · `/profile explain` how the AI reads it
+- `/profile` what I pay attention to · `/profile <your words>` describe what is urgent (the AI suggests keyword rules) · `/profile apply` save them · `/profile explain` how the AI reads it
 - `/watch` your keywords · `/watch <word>` always notify me about it · `/unwatch <word>` · `/topic <subject>` (the AI picks keywords once)
 - `/rules` all rules · `/rule off 3` · `/rule on 3` · `/rule delete 3`
 - `/summary` what I missed today · `/summary all` everything · `/summary focus` the last focus session
