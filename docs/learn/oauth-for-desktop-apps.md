@@ -37,6 +37,18 @@ Proof Key for Code Exchange protects public clients:
 2. In step 4, it sends the original `code_verifier`.
 3. The provider hashes it and compares. Someone who intercepted the `code` doesn't have the verifier, so the code is useless to them.
 
+## How the code gets back to a desktop app (redirect options)
+
+The provider never connects to your computer. It tells **your browser** where to go next (the redirect URI), and the app catches that. Three standard ways (RFC 8252, "OAuth 2.0 for Native Apps"):
+
+| Way | Redirect URI | How the app catches it | Notes |
+|---|---|---|---|
+| Loopback (本机回环) | `http://127.0.0.1:<port>/callback` | A tiny web server on this computer for a few seconds | What this POC does (port 8000). Used by many CLIs. The provider must accept the URI; a fixed port can be taken by another program, so real apps use a random port if the provider allows any port on loopback |
+| Custom URL scheme | `myapp://callback` | The OS opens the app, which reads the URL | Common in desktop apps (registered by the installer). No port to clash |
+| Device code | (none) | The app shows a short code; you type it in a browser on any device | For devices with no browser; only if the provider supports it |
+
+Not a webhook: a webhook is the provider's **server** calling yours (needs an address reachable from the internet). In every way above, only your own browser and app talk to each other, and all calls to the provider go outward, so firewalls and NAT don't matter.
+
 ## One integration for everyone
 
 An integration is just the app's identity (`client_id`). One registration can serve any number of users: each user logs in and gets **their own** token, limited to what *they* can see. Users never touch the developer portal. In an enterprise, the org admin may have to allow the integration first.
