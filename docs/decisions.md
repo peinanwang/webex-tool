@@ -16,6 +16,8 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 - **Q6** Is polling at 2 s safe from HTTP 429 over a full day? *(2026-10-25)*
 - **Q7** May chat message content be sent to the approved LLM gateway, and under what conditions (data classes allowed, spaces excluded, redaction, logging, who reviews)? Applies to AI triage, summaries, and AI search alike. *(2026-12-30)*
 - **Q8** Are automated replies sent as a person (auto-replies, D-19) allowed by the organization's messaging policy? *(2026-12-30)*
+- **Q9** Webex Assist redefinition (see [discussion](discussions/2026-12-31-webex-assist-redefinition.md)), to confirm before building: (a) messages that match no rule are only stored, and an @mention notifies by default? (b) search lists matching messages locally by default and sends content to the AI only when the user asks for a written answer? (c) a "pending replies" list and privacy settings (excluded spaces, redaction, AI usage) in this version? (d) default limits: 20 AI calls per hour, 100 per day, at most 200 messages per request, 7 days back? (e) keep the "Webex Assistant" space in Webex, or chat only in the desktop app? *(2026-12-31)*
+- **Q10** Can the assistant open a web app registered as a Webex Embedded App (open it in our window, post a card with a button, add a space tab through an API, or make the Webex client open it)? Parked. *(2026-12-31)*
 
 ## Log
 
@@ -102,3 +104,9 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 *Guards:* every reply starts with "🤖" and the app never answers a message that starts with it (two users of the app would otherwise answer each other forever); one reply per person per space every `AUTO_REPLY_COOLDOWN_HOURS` (4); never in the assistant space or to the user's own messages; never quotes the incoming message; no AI.
 *Why:* Webex has no auto-reply of its own (its status message is only displayed), and a short "I'm focusing until 3pm" answer reduces follow-up pings. The marker makes clear it wasn't typed by the person.
 *Open:* whether automated messages sent as a person are allowed by an organization's policy (Q8).
+
+### D-20 · 2026-12-31 · Active
+**Webex Assist is a desktop app only. All data stays on the user's own computer.** No web version, no remote database (not even an internal one). The desktop window keeps a small set of views, drawn with the same React code: **Chat** (with a sidebar of past conversations), **Summaries** (read past ones, download), **Rules** (view and edit by hand, including auto-replies), and **Docs** (how to use the app, rendered from Markdown). The Triage and Templates pages are removed; wording still lives in `templates/` files, edited by developers. The local server only answers the desktop window (browser access is closed).
+*Why:* chat history is sensitive; a user such as an executive should keep it on their own laptop only. One way in (the desktop app) is also simpler to explain, approve, and support.
+*Note:* Electron draws its window with web technology, so the UI code stays in `ui/`; only the "open it in a browser" path goes away.
+*Supersedes:* the "Web UI" parts of the v2 plan (Phases 8, 9 and 11 views that are removed).

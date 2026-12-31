@@ -1,0 +1,59 @@
+# 2026-12-31 · Redefining the product as "Webex Assist"
+
+**Conclusion so far:** the product becomes **Webex Assist**: a desktop assistant for Webex that the user controls by chatting. It replaces Webex's own notifications (the user can turn those off) with rule-based alerts, auto-replies, summaries, and search. Work is **local first**: the AI mostly understands what the user asks and picks an action; message content goes to the AI only for summaries, written answers, and optional live triage. Desktop only, data on the laptop only (decision D-20). **Nothing is built yet**: the feature list below waits for the user's go-ahead and the answers in Q9.
+
+## What changes
+
+- **No focus mode.** "Coming back from focus" just means the user asks "what happened in the last 3 hours?". Removed: the focus switch, `/mode`, the automatic focus-off summary, `focus_sessions`, the 23:59 daily summary.
+- **High / Regular becomes rule actions.** A rule matches (sender, space, keyword, @mention; no AI at match time) and does one action: **notify**, **ignore**, or **auto-reply**. Auto-replies merge into rules.
+- **A light "away" switch** replaces focus mode for auto-replies only (it doesn't affect notifications).
+- **Profile** stays one block of text per user, set and read through chat. By default it is **not** used on incoming messages. It can suggest keyword rules (once, the user confirms). AI live triage that uses it is a separate switch, off by default.
+
+## Features
+
+Legend: 🟢 local only · 🟡 AI sees only what the user typed to the assistant (or their own profile), never Webex messages · 🔴 Webex message content is sent to the AI.
+
+| # | Feature | Where it runs | State |
+|---|---|---|---|
+| 1 | Chat control (slash commands work without AI) | 🟡 (commands 🟢) | exists, to adapt |
+| 2 | Summary by period / person / space; default and cap: last 7 days | 🔴 (no-AI fallback 🟢) | exists, to adapt |
+| 3 | Search: AI picks words 🟡 → local search 🟢 → list results; a written answer only on request 🔴 | 🟡 / 🟢 / 🔴 | new |
+| 4 | Fetch older history on demand from Webex for the needed spaces and period; fetched messages expire after about a day | 🟢 | new |
+| 5 | Rule matching on every message | 🟢 | exists |
+| 6 | Rule actions: notify / ignore / auto-reply | 🟢 | to change |
+| 7 | Create rules by chatting (names resolved locally) | 🟡 | exists, to adapt |
+| 8 | Auto-replies (fixed text, 🤖 marker, cooldown) | 🟢 | exists (D-19) |
+| 9 | "Away" switch for auto-replies | 🟢 | new |
+| 10 | Profile: set and view by chat | 🟡 | exists |
+| 11 | Profile → suggested keyword rules | 🟡 | exists |
+| 12 | Profile live triage (off by default) | 🔴 | exists as `AI_TRIAGE` |
+| 13 | Desktop window, tray, notifications | 🟢 | exists |
+| 14 | Pending replies: @mentions and 1:1 questions not yet answered | 🟢 | proposed |
+| 15 | Download summaries (txt / Word) | 🟢 | exists |
+| 16 | Privacy settings: excluded spaces, redaction, sources sent to AI, usage | 🟢 | proposed |
+| later | Send a message as the user from chat (with confirmation) 🟡 · AI draft replies (never sent automatically) 🔴 · reminders and follow-ups · batched alerts, quiet hours · open web apps (Q10) | | later |
+
+## Fetching history (features 2–4)
+
+Possible with the REST API: `GET /v1/messages?roomId=&before=&max=` pages back through a space; `/v1/messages/direct?personEmail=` for 1:1; `mentionedPeople=me`. As far as we know there is no public full-text search API, so search must run on a local copy. Plan for a question such as "progress on the tax app last month": the AI turns it into a period, words, and likely spaces (space titles matched locally); the app checks which periods it already has per space and fetches only the gaps; local search narrows to the matching messages; only those go to the AI, and the answer links to them. Fetching many spaces over a long period takes many requests (rate limits), so it is capped.
+
+## Guardrails
+
+1. **Scope:** the assistant only handles Webex tasks; anything else gets a fixed template reply. Answers about messages must come from messages found locally, with links; "not found" instead of guessing.
+2. **Usage caps:** AI calls per hour and per day; at most N messages (about 20k tokens) per request, otherwise ask the user to narrow it; 7 days back by default; usage shown in the window. Slash commands have no cap.
+3. **Follow-ups:** questions about the same set of messages for about 5 turns or 30 minutes; then a new topic starts. Chat memory keeps only the last few turns of text. A new subject triggers a new local search.
+4. **Privacy:** excluded spaces never go to the AI; emails, phone numbers and long numbers are redacted; each answer lists what was sent; a local log of what was sent.
+5. **Prompt injection:** the AI that can call tools sees only the user's words, never message text; the AI that reads message text (summaries, answers) has no tools. Anything with side effects (send as the user, new auto-reply, delete a rule) needs confirmation; auto-replies send only text the user wrote.
+6. **History fetch caps:** at most N spaces and M pages per request, a timeout, and an honest "only fetched back to <date>".
+
+## Use cases brainstormed
+
+Smarter alerts (VIPs, keywords, mute, batching, quiet hours) · catching up ("what happened in the last 3 hours / this week in a space / from a person") · not missing replies (pending list, "remind me to answer Bob") · answering for the user (auto-replies, quick replies, drafts) · controlling Webex by chat (send a message, share a summary) · status and calendar (later) · handover after a holiday.
+
+## Open
+
+Q9 (five confirmations) and Q10 (Embedded Apps, parked) in [decisions.md](../decisions.md#open-questions).
+
+## Next
+
+The user answers Q9 and says go. Then: rework the desktop window (Chat with history, Summaries, Rules, Docs), replace focus mode and categories with rule actions, add search with on-demand history fetch, add the guardrails, and extend the sandbox to simulate each scenario, with a test list of phrases and expected results.
