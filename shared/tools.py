@@ -1,4 +1,4 @@
-"""The one tool registry: everything the assistant (and the UI, and Claude Code via MCP) can do.
+"""The one tool registry: everything the assistant (and the UI) can do.
 
 A "tool" is a plain Python function. @tool registers it with:
 - a description (the docstring; the model reads it to decide when to call the tool),

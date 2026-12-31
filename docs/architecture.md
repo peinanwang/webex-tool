@@ -29,7 +29,7 @@ There is no focus mode (D-22): notifications follow the rules at all times. A ch
 
 ## 3. Processes
 
-Two processes share one SQLite database (WAL mode). They never talk to each other directly. More pictures (the whole system on one computer, what goes to the AI, the message flow, a chat question step by step): [diagrams.md](diagrams.md).
+One local server process (`listener/`) owns the SQLite database (WAL mode); the desktop app starts it. Scripts (login, reset, sandbox) open the same file. (An MCP server for Claude Code / Copilot existed until 2026-12-31; removed, D-27.) More pictures (the whole system on one computer, what goes to the AI, the message flow, a chat question step by step): [diagrams.md](diagrams.md).
 
 ```mermaid
 flowchart LR
@@ -51,7 +51,6 @@ flowchart LR
     DESK["Desktop notification<br/>(macOS; Windows supported)"]
     HIST["Webex history<br/>(fetched on demand)"]
     UI["Desktop window (desktop/ + ui/)<br/>Chat · Summaries · Rules · Docs"]
-    MCP["mcp_server/<br/>(Claude Code / Copilot)"]
 
     W -- "poll every 0.5–2s" --> P
     FA -. "A's chat turns (optional)" .-> P
@@ -61,7 +60,6 @@ flowchart LR
     AG <--> LLM
     AG --> TOOLS
     API --> TOOLS
-    MCP --> TOOLS
     TOOLS <--> DB
     PM --> DB
     TOOLS -- "older periods" --> HIST
@@ -70,7 +68,6 @@ flowchart LR
 ```
 
 1. **`listener/`** — the always-on FastAPI app. The desktop app (`desktop/`) starts it; for development, `python -m listener` → http://localhost:8000 (binds to localhost only). It finds new messages, runs the pipeline, the agent, the retention job, the JSON API, Server-Sent Events, and serves the built UI (`ui/dist`).
-2. **`mcp_server/`** — an MCP server over stdio so Claude Code / Copilot can call the same tools (a dev and test bench). Never `print()` there: stdout is the MCP channel.
 
 ## 4. Code map
 
@@ -100,7 +97,7 @@ flowchart LR
 | UI API | `listener/api.py` | JSON endpoints under `/api` (status incl. AI usage, messages, rules + preview, profile, auto-replies, chat + topics, summaries + downloads, docs pages, templates) |
 | Live updates | `shared/events.py`, `listener/events.py` | In-process event bus → `GET /api/events` as Server-Sent Events |
 | DB | `shared/db.py` | Schema, migrations (keep `kv`!), all queries; one short-lived connection per call |
-| Logging | `shared/log.py` | `log()` to stderr — never `print()` (shared code also runs inside the MCP server) |
+| Logging | `shared/log.py` | `log()` to stderr — never `print()` (stdout stays clean for scripts that print results) |
 | Scripts | `scripts/` | `login.py` (OAuth), `reset_demo.py`, `seed_rules.py`, `setup_assistant_space.py`, `eval_triage.py`, `eval_assistant.py`, `ui_sandbox.py` (real app on a fake use-case world, incl. fake Webex history; `scenarios` lists the demo), `send_test_messages.py` (end-to-end test with real accounts) |
 | UI | `ui/` | React + Vite + TypeScript + Tailwind; hash router; all labels in `ui/src/copy.ts` |
 
@@ -146,7 +143,7 @@ Rules always beat defaults and AI. Older messages fetched for a question go thro
 
 ## 7. Tools (one registry)
 
-Defined once in `shared/tools.py` with `@tool`; used by the agent (as OpenAI tool specs), the MCP server, and the UI API. Each returns `{"data": …, "display": <rendered template>}` (plus optional UI `cards`). Descriptions are short with an example, for weaker models.
+Defined once in `shared/tools.py` with `@tool`; used by the agent (as OpenAI tool specs) and the UI API. Each returns `{"data": …, "display": <rendered template>}` (plus optional UI `cards`). Descriptions are short with an example, for weaker models.
 
 Status: `get_status` · Rules: `list_rules`, `add_rule`, `set_rule_enabled`, `delete_rule` (needs `confirm`), `test_rule` · Watches (notify keyword/topic rules): `list_watches`, `watch`, `unwatch` · Messages: `search_messages` (local, fetches older history), `answer_from_messages` (AI answer from the matches), `pending_replies`, `find_contacts`, `find_spaces`, `mark_message`, `get_triage_stats` · Summaries: `summarize` (hours / start–end, sender, space), `list_summaries`, `get_summary`, `email_summary` · Auto-replies: `list_auto_replies`, `add_auto_reply` (with `until`), `set_auto_reply_enabled`, `delete_auto_reply` · Privacy: `get_privacy`, `set_space_excluded` · Profile: `get_focus_profile`, `set_focus_profile` (saves the text and proposes rules), `apply_focus_profile` (saves the proposal), `explain_focus_profile`.
 
@@ -206,11 +203,11 @@ Environment-specific parts are isolated so moving the system only touches these 
 | Network | Direct | `.env`: `HTTPS_PROXY`, `SSL_CERT_FILE` |
 | Alert channels | `assistant_space,desktop` | `.env`: `NOTIFY_CHANNELS` |
 
-**Rebuild order** (each step testable on its own; see [PLAN.md](PLAN.md) phases): DB + config → OAuth login + Webex client → polling + pipeline + rules (most specific wins) → templates + desktop notifier → tool registry (+ MCP) → agent + slash commands → summaries, search, history fetch, privacy → guardrails (caps, topics) → UI (chat, summaries, rules, docs, SSE) → desktop app + lock → optional: assistant space, live triage.
+**Rebuild order** (each step testable on its own; see [PLAN.md](PLAN.md) phases): DB + config → OAuth login + Webex client → polling + pipeline + rules (most specific wins) → templates + desktop notifier → tool registry → agent + slash commands → summaries, search, history fetch, privacy → guardrails (caps, topics) → UI (chat, summaries, rules, docs, SSE) → desktop app + lock → optional: assistant space, live triage.
 
-## 13. Minimal version (`mini/`)
+## 13. Minimal version (removed)
 
-A standard-library-only version of the core loop (~600 lines, no `pip install`), kept as it was before the Webex Assist redefinition (D-23): polling → rules → @mention → optional AI triage → focus-mode alerts (assistant-space post + desktop notification) → slash commands and summaries in the assistant space. Personal access token instead of OAuth; wording and prompts in `mini/text.toml` instead of Jinja templates; no UI, tool-calling agent, MCP, or email. It's the smallest working slice of this design and a starting point for rebuilding the rest in the order above. Setup and a file-by-file map to the full app: [mini/README.md](../mini/README.md).
+A standard-library-only `mini/` version existed from 2026-12-16 to 2026-12-31 (D-15). It still had focus mode and was removed (D-27); it's in the git history. To rebuild from scratch, follow the rebuild order in section 4.
 
 ## 14. Desktop app prototype (`desktop/`)
 

@@ -15,7 +15,7 @@ I work on this repo from many places (Claude Code on phone, desktop, web, VS Cod
 ## Project context
 
 - Built and tested on personal free Webex accounts. It must also run on a **restricted corporate network** (no bot, no ngrok, proxy + TLS inspection).
-- This repo is the single home for everything: Python app, MCP server, templates, web UI (`ui/`), and docs.
+- This repo is the single home for everything: Python app, templates, web UI (`ui/`), desktop app, and docs.
 - A non-technical teammate will edit the product's wording, so **all user-facing text lives in `templates/`**.
 - Keep environment-specific parts (LLM endpoint, email delivery, network, notifier) behind the swap points in `docs/architecture.md` ("Adapting to another environment"). `docs/architecture.md` must stay complete enough to rebuild the system from it alone.
 - LLM: OpenAI API, direct, with an API key. It must also work through any OpenAI-compatible gateway, possibly with an older (GPT-4 class) model, so code must work on weaker models (see Conventions).
@@ -33,7 +33,7 @@ I'm new to FastAPI, MCP, webhooks, LLM tool calling, React, and SSE (comfortable
 - Prefer simple, readable code over clever abstractions — this is a POC I need to understand and demo. No agent frameworks; the tool-calling loop is our own short code.
 - When I hit a concept question mid-build, answer it before continuing.
 
-## Architecture (two processes, one SQLite DB)
+## Architecture (one local server, one SQLite DB)
 
 - `listener/` — the always-on app (FastAPI). Finds new messages (`LISTENER_MODE`: `polling` default, `webhook` for home), and every message goes through one `process_message()`:
   - skip ids in `app_posts` (messages we posted ourselves)
@@ -42,18 +42,16 @@ I'm new to FastAPI, MCP, webhooks, LLM tool calling, React, and SSE (comfortable
   - everything else → triage → store → notify if `high` → auto-reply as A if an active one matches (`shared/auto_reply.py`: marker "🤖", cooldown, `until` end time; never to own messages or 🤖 messages)
   - Older messages fetched on demand (`shared/history.py`) go through `store_fetched()`: rules set the category, never notify or auto-reply, deleted after `FETCHED_TTL_HOURS`.
   - Also hosts `api.py` (JSON for the UI), `events.py` (SSE), `scheduler.py` (retention, hourly), the `desktop_only` token lock, and serves `ui/dist`.
-- `mcp_server/` — MCP over stdio for Claude Code / Copilot. A thin adapter that registers every tool from `shared/tools.py`. Never `print()` there — stdout is the MCP channel.
 - `shared/` — `db.py`, `webex_client.py`, `rules.py` (pure), `notifier.py`, `templates.py`, `tools.py` (the one tool registry), `llm.py` (the only file that imports `openai`; usage caps), `agent.py`, `summary.py`, `search.py` (local word search), `history.py` (on-demand history fetch), `privacy.py` (excluded spaces, redaction), `topics.py` (chat topics), `auto_reply.py`, `profile_rules.py`, `emailer.py` (outbox mock), `export.py`, `desktop_notify.py`, `triage_ai.py`, `assistant_space.py`, `events.py` (SSE bus), `log.py` (stderr logging).
 - `templates/` — Jinja2 files for every response (`notify/`, `chat/`, `summary/`) and every LLM prompt (`prompts/`), plus `samples.yaml` and a README for non-technical editors.
 - `ui/` — React + Vite + TypeScript + Tailwind, shown in the desktop window. Tabs: Chat (past chats sidebar), Summaries, Rules, Docs (renders `docs/USER_GUIDE.md`, `docs/USE_CASES.md`, `docs/rule-precedence.md`).
 - `scripts/` — `login.py`, `seed_rules.py`, `reset_demo.py`, `setup_assistant_space.py`, `eval_triage.py`, `eval_assistant.py`, `ui_sandbox.py` (fake use-case world incl. fake Webex history; `scenarios`), `send_test_messages.py` (sends `test_messages.yaml` as B and C, then checks how each was triaged).
-- `mini/` — a separate, standard-library-only minimal version (kept as is, still has focus mode) (polling + rules + focus alerts + slash commands; wording in `mini/text.toml`). Keep it small and dependency-free; see `mini/README.md`.
 - `desktop/` — Electron app: starts `python -m listener` as a child process with a random `APP_TOKEN` (the UI then only opens in its window, D-25), tray icon, native alerts via the `desktop_alert` SSE event (`DESKTOP_NOTIFIER=electron`). Labels in `desktop/copy.json`; see `desktop/README.md`.
 - `data/focus.db` (SQLite, WAL mode). `docs/` — plan, phases, design notes. `docs/archive/v1/` — superseded v1 phases.
 
 ## Stack
 
-Python 3.11+, FastAPI, uvicorn, httpx, official `mcp` SDK **v2** (`from mcp.server.mcpserver import MCPServer` — v1's `FastMCP` was renamed; same `@mcp.tool()` / `@mcp.prompt()` decorators), SQLite, Jinja2 (sandboxed), `openai` SDK (Chat Completions + `tools`; `OPENAI_BASE_URL` configurable), APScheduler, Electron (desktop window), desktop notifications (`osascript` on macOS, the chosen mode; `win11toast` on Windows; terminal-notifier optional, blocked by recent macOS), stdlib `email` for the outbox. Frontend: React + Vite + TS + Tailwind, SSE for live updates. ngrok only for webhook mode at home.
+Python 3.11+, FastAPI, uvicorn, httpx, SQLite (FTS5 for search), Jinja2 (sandboxed), `openai` SDK (Chat Completions + `tools`; `OPENAI_BASE_URL` configurable), APScheduler, Electron (desktop window), desktop notifications (`osascript` on macOS, the chosen mode; `win11toast` on Windows; terminal-notifier optional, blocked by recent macOS), stdlib `email` for the outbox. Frontend: React + Vite + TS + Tailwind, SSE for live updates. ngrok only for webhook mode at home.
 
 ## Webex facts (don't re-discover these)
 
@@ -102,11 +100,11 @@ Spaces: A↔B, A↔C, group A+B+C, and A's private "Webex Assistant" space.
 
 - Secrets only in `.env` (gitignored); `.env.example` committed.
 - **No user-facing text in Python or React code.** Notifications, chat replies, summaries, emails, and LLM prompts come from `templates/` (UI labels from `ui/src/copy.ts`). Every template has a header comment listing its placeholders and an entry in `templates/samples.yaml`; `pytest` renders all of them.
-- Every tool lives in `shared/tools.py` and returns `{"data": ..., "display": <rendered template>}`. The agent, the MCP server, and the UI API all call these same functions — never duplicate tool logic.
+- Every tool lives in `shared/tools.py` and returns `{"data": ..., "display": <rendered template>}`. The agent and the UI API call these same functions — never duplicate tool logic.
 - Deterministic paths first: slash commands and rules must work with no LLM available.
 - **Label use cases.** Every user-facing feature belongs to a use case in `docs/USE_CASES.md` (with its 🟢/🟡/🔴 mark, sandbox steps, and covering test); tests say in their docstring which use case they demonstrate.
 - Weak-model friendly: use Chat Completions + `tools` (no newer OpenAI-only APIs), get structured output via a forced tool call (`llm.extract`), keep tool descriptions short with an example, and no parallel tool calls.
-- Shared code logs with `shared.log.log()` (stderr), never `print()`: it also runs inside the MCP server.
+- Shared code logs with `shared.log.log()` (stderr), never `print()`.
 - Desktop notification text is passed to `osascript` as arguments, never pasted into the script (message text is untrusted).
 - The UI binds to localhost only and, in the desktop app, only opens in its window (`APP_TOKEN` lock, D-25).
 - Work phase by phase; finish each phase's checkpoint before starting the next. Add a dated line to the PLAN.md status log when a phase finishes or a decision changes.

@@ -23,7 +23,6 @@ Then read only what the task needs:
 | **Setting it up on another machine** (steps with checks, restricted-network fixes, a starter prompt for an AI assistant) | [`NEW_MACHINE.md`](NEW_MACHINE.md) |
 | The v2 web UI design (Triage / Templates tabs, focus switch; superseded) | [`archive/v2/ui.md`](archive/v2/ui.md) |
 | Concepts explained (networking, OAuth, desktop apps, search, …) | [`learn/`](learn/) |
-| The smallest working version (start here to rebuild) | [`../mini/README.md`](../mini/README.md) |
 | The desktop app prototype (Electron) | [`../desktop/README.md`](../desktop/README.md) |
 
 ## Folder map

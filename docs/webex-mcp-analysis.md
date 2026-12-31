@@ -1,5 +1,7 @@
 # Webex MCP: findings and decision
 
+> **Update 2026-12-31 (D-27):** our own MCP server (`mcp_server/`) was removed; the app's assistant uses the tools directly. This analysis of Webex's MCP offerings is kept for reference.
+
 _Researched 2026-10-21. Webex's MCP offerings are new (June 2026) and some docs say "under development", so re-check before relying on details._
 
 ## Decision

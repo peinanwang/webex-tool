@@ -184,7 +184,6 @@ flowchart LR
         BASE["db.py · webex_client.py · templates.py"]
     end
     TPL["templates/<br/>all wording + AI prompts"]
-    MCP["mcp_server/<br/>same tools for Claude Code / Copilot"]
 
     MAINJS --> LMAIN
     TABS <--> LMAIN
@@ -192,7 +191,6 @@ flowchart LR
     LPIPE --> CORE
     ASK --> DATA --> BASE
     CORE --> BASE
-    MCP --> ASK
     ASK -.-> TPL
     CORE -.-> TPL
 ```

@@ -1,6 +1,6 @@
-"""SQLite access shared by the listener and the MCP server.
+"""SQLite access for the local server (listener) and the scripts.
 
-Both processes open the same file. WAL mode lets the MCP server read while the listener writes.
+Scripts may open the same file while the server runs. WAL mode lets readers read while one writer writes.
 Each function opens its own short-lived connection, which keeps things simple and thread-safe
 (FastAPI may run our code on different threads).
 
@@ -272,7 +272,7 @@ def _migrate(conn: sqlite3.Connection) -> list[str]:
 def init_db() -> list[str]:
     """Create missing tables, upgrading older tables first. Returns the names of migrated tables.
 
-    Never prints: the MCP server calls this, and its stdout is the MCP channel.
+    Never prints (it logs to stderr if it has to).
     """
     DIGESTS_DIR.mkdir(parents=True, exist_ok=True)
     with connect() as conn:

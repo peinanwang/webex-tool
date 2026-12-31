@@ -20,7 +20,7 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 
 ## Log
 
-### D-1 · 2026-10-21 · Active
+### D-1 · 2026-10-21 · Superseded by D-27
 **Build our own MCP server instead of using Webex's hosted one.**
 *Why:* full control over tools and the demo; works on personal accounts. See [webex-mcp-analysis.md](webex-mcp-analysis.md).
 
@@ -74,7 +74,7 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 ### D-14 · 2026-12-16 · Active
 **Docs are the project's memory across sessions and surfaces.** Rules in [README.md](README.md): discussions in `discussions/`, decisions here, concepts in `learn/`, the full system in `architecture.md`. The repo is public: never name the employer or any real organization (a hackathon origin may be mentioned).
 
-### D-15 · 2026-12-16 · Active
+### D-15 · 2026-12-16 · Superseded by D-27
 **Add a minimal version in `mini/`: standard library only, personal access token, slash commands, optional AI.**
 *Why:* a version that runs anywhere Python 3.11 runs (no package installs, works behind a proxy with a CA bundle), small enough to read in one sitting and to rebuild from. The full app stays the reference design.
 *Trade-offs:* the token expires after ~12 h; no UI, no natural-language rule changes; wording in `mini/text.toml` (TOML, not Jinja) to avoid a dependency.
@@ -152,3 +152,7 @@ The AI turns the question into words (both languages); `shared/search.py` finds 
 - Ranking: first by how many of the terms a message contains, then BM25, then newest (BM25 alone ranked a single rare word above a message with two of the terms).
 - Fallback: if a SQLite build has no FTS5, search scans with `LIKE` as in D-24.
 *Why:* D-24 avoided FTS5 only because its tokenizers miss Chinese words. With English (and French) that problem is gone, and a ready-made index gives word forms, phrase matching and better ranking for free. Porter is an English stemmer: French words get accent folding and whole-word matching, but not French word forms (that would need a French tokenizer if French becomes important).
+
+### D-27 · 2026-12-31 · Active
+**Remove the MCP server (`mcp_server/`) and the minimal version (`mini/`). Supersedes D-1 and D-15; D-8 now means "one tool registry shared by the agent and the UI API".**
+*Why:* neither is part of the product. The MCP server was a test bench for the tools before the in-app assistant existed; the assistant, the sandbox and the tests now cover that. `mini/` still had focus mode (removed in D-22) and would need a second copy of every change. Fewer parts make the repository easier to take to another machine and to understand. Both are in the git history if ever needed.

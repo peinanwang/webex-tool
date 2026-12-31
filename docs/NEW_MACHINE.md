@@ -47,7 +47,7 @@ Go in order; each step only needs the ones above it. Stop at the first one that 
 | `CERTIFICATE_VERIFY_FAILED` (Python, Webex or LLM calls) | TLS inspection: point `SSL_CERT_FILE` (in `.env` and the shell) at the corporate CA bundle; for pip also `pip config set global.cert <bundle>` |
 | `npm install` fails (proxy / certificate) | `npm config set proxy …` and `https-proxy …`; `npm config set cafile <bundle>` or `NODE_EXTRA_CA_CERTS=<bundle>`; an internal registry: `npm config set registry <url>` |
 | Electron download blocked during `npm install` in `desktop/` | Set `ELECTRON_MIRROR` to an allowed mirror, or skip the desktop app: steps 1–9 work without it (`python -m listener` in a browser) |
-| No Node at all | Skip steps 3 and 10 and use `mini/` (Python standard library only; see `mini/README.md`), or build `ui/dist` on another machine and copy it over |
+| No Node at all | Build `ui/dist` on another machine and copy it over (the listener serves it; no Node needed to run), and skip step 10 (`python -m listener` in a browser instead) |
 | LLM calls refused or a different model | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `LLM_MODEL` in `.env`. Everything marked 🟢 works with no LLM at all |
 | Webex login page can't redirect back | The integration's redirect URI must be exactly `WEBEX_REDIRECT_URI` (`http://localhost:8000/oauth/callback`); or use `python -m scripts.login --paste` |
 | Notifications don't appear (macOS) | System Settings → Notifications → allow "Script Editor" (osascript). Windows: `win11toast` is installed by requirements |

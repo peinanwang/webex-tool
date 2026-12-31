@@ -6,7 +6,7 @@ that subscribed a queue here, and receives the event.
 
 publish() is called from worker threads (the poller, the agent) while the SSE handlers run on the
 web server's asyncio event loop. call_soon_threadsafe hands each event to the loop safely.
-In the MCP server process nobody subscribes, so publish() does nothing there.
+In scripts and tests nobody subscribes, so publish() does nothing there.
 """
 
 import asyncio

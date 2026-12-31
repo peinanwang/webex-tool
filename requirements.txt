@@ -1,7 +1,6 @@
 fastapi
 uvicorn[standard]
 httpx
-mcp
 python-dotenv
 pytest
 openai

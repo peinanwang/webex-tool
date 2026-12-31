@@ -2,7 +2,7 @@
 
 Import values from here instead of reading os.environ elsewhere.
 Missing secrets are not an error at import time, because not every process needs every secret
-(e.g. the MCP server never logs in itself). Call require() where a value is actually needed.
+(e.g. tests and the sandbox never log in). Call require() where a value is actually needed.
 """
 
 import os

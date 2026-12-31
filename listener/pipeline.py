@@ -53,7 +53,7 @@ def my_id() -> str:
 
 def triage(row: dict) -> tuple[str, str, str]:
     """(category, reason, decided_by) for a message from someone else."""
-    # Rules are read on every message, so changes from chat, the UI, or MCP apply immediately.
+    # Rules are read on every message, so changes from chat or the UI apply immediately.
     category, reason, decided_by = evaluate(row, db.list_rules(enabled_only=True))
     if decided_by == "default" and not row["mentioned_me"] and triage_ai.enabled():
         decided = triage_ai.classify(row)

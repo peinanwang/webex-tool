@@ -9,7 +9,7 @@
 | "SQLite doesn't scale" | 100,000 users = 100,000 separate small files, not one big database. Each file only ever serves one person. |
 | Size | About 0.8 KB per message ([local-storage-sizing.md](local-storage-sizing.md)). 7 days for a busy user ≈ 2 MB; even 3 years ≈ 260 MB. SQLite handles files of many GB. |
 | Speed | Inserting a message, a rule check, a full-text search (FTS5) over even a million messages: milliseconds. |
-| Concurrency (并发) | Only this user's processes write (the listener, maybe the MCP server). WAL mode lets readers work while one writer writes; a 10 s busy timeout waits out short locks. |
+| Concurrency (并发) | Only this user's processes write (the local server, sometimes a script). WAL mode lets readers work while one writer writes; a 10 s busy timeout waits out short locks. |
 | Reliability | SQLite is transactional (a crash mid-write leaves the old data intact). It is one of the most tested pieces of software in use. |
 
 What would *not* work: one shared SQLite file on a network drive for a team, or a central server for all users. Both are outside this design (D-20).

@@ -1,7 +1,7 @@
 """One-line logging to stderr.
 
-Shared code runs inside the MCP server too, where stdout is the MCP channel and a stray print()
-would corrupt it. stderr is safe in both processes and still shows up in the listener's terminal.
+Logs go to stderr so stdout stays clean for scripts that print results (e.g. eval scripts); they
+still show up in the listener's terminal.
 """
 
 import sys
