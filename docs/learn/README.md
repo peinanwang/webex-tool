@@ -16,3 +16,4 @@ Template for a new note: **TL;DR** → the concepts → trade-offs (a table if u
 | [local-storage-sizing.md](local-storage-sizing.md) | How much disk a local message store needs, how to estimate it, retention, SQLite `VACUUM` | 2026-12-30 |
 | [sandboxes-and-fakes.md](sandboxes-and-fakes.md) | What the UI sandbox really is: temp data, a cut-off external service, an injection point; fakes, stubs, mocks | 2026-12-30 |
 | [search-and-rag.md](search-and-rag.md) | Full-text search (FTS5), embeddings, hybrid search, RAG, citations; update: AI-expanded keyword search; then FTS5 with porter stemming and BM25 (D-26) | 2026-12-16, 2026-12-31 |
+| [sqlite-in-production.md](sqlite-in-production.md) | Is SQLite enough when every user runs the app locally? Why yes; what production needs (encryption, file location, upgrades, packaging) | 2026-12-31 |

@@ -81,3 +81,8 @@ The user tries the sandbox and the desktop app at home, then checks [VERIFY.md](
 - Question: why no FTS5? Answer: only because FTS5's tokenizers miss Chinese words (no spaces; trigram needs 3+ characters); the data is small enough for a scan, and the scan shared the keyword-rule matcher.
 - The user: the product is **English only**, maybe French later. Use the ready-made search (FTS5) directly; other rule refinements come later.
 - Done: `messages_fts` (porter stemmer, accent folding), BM25 ranking, phrase per term, `LIKE` fallback; Chinese examples replaced by English/French. Open: keyword rules still use their own matcher (no word forms); French word forms would need a French tokenizer.
+
+## Later still: is SQLite enough in production?
+
+- Question: if everyone installs the app on their own computer, does SQLite hold up?
+- Answer: yes; each user has their own small file, SQLite's ideal case. The real production work is encryption (SQLCipher + keychain), keeping the file in the local app folder (not synced or network folders), safe automatic migrations, and bundling a known SQLite build. Explained in [learn/sqlite-in-production.md](../learn/sqlite-in-production.md). No decision needed; these items join the production list (D-12, D-20).
