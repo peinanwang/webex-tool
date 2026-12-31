@@ -20,6 +20,7 @@ Then read only what the task needs:
 | The user guide (also shown in the app's Docs tab) | [`USER_GUIDE.md`](USER_GUIDE.md) |
 | **Diagrams** for reports and demos (architecture, what goes to the AI, message flow, a chat question, a demo day, code map; also in the Docs tab) | [`diagrams.md`](diagrams.md) |
 | Hands-on checks with real accounts | [`VERIFY.md`](VERIFY.md), demo script in [`DEMO.md`](DEMO.md) |
+| **Setting it up on another machine** (steps with checks, restricted-network fixes, a starter prompt for an AI assistant) | [`NEW_MACHINE.md`](NEW_MACHINE.md) |
 | The v2 web UI design (Triage / Templates tabs, focus switch; superseded) | [`archive/v2/ui.md`](archive/v2/ui.md) |
 | Concepts explained (networking, OAuth, desktop apps, search, …) | [`learn/`](learn/) |
 | The smallest working version (start here to rebuild) | [`../mini/README.md`](../mini/README.md) |
@@ -43,6 +44,7 @@ docs/
 ├── USE_CASES.md       ← every use case with its AI mark, sandbox steps, and test
 ├── USER_GUIDE.md      ← for users; rendered in the app's Docs tab
 ├── diagrams.md        ← Mermaid diagrams (architecture, privacy, flows, use-case map in USE_CASES.md)
+├── NEW_MACHINE.md     ← set it up on another machine, step by step
 ├── ai-tools.md · VERIFY.md · DEMO.md · webex-mcp-analysis.md
 └── archive/           ← superseded docs (don't update)
 ```
