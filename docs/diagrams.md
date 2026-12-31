@@ -1,7 +1,7 @@
 # Diagrams
 
 Pictures of Webex Assist for reports and demos. The text versions: [architecture.md](architecture.md) (how it's built), [USE_CASES.md](USE_CASES.md) (what it's for, with the use-case map), [rule-precedence.md](rule-precedence.md) (how rules decide).
-The diagrams are written in Mermaid: GitHub and the app's Docs tab draw them; to change one, edit the text below.
+The diagrams are written in Mermaid: GitHub and the app's Docs tab draw them; to change one, edit the text below. Pictures for slides (PNG and SVG) are in [images/diagrams/](images/diagrams/); after editing, regenerate them with `node ui/scripts/export-diagrams.cjs`.
 
 **Colors used throughout:** 🟢 green = local, no AI · 🟡 yellow = the AI sees only the user's words · 🔴 red = matching messages go to the AI.
 
@@ -14,30 +14,22 @@ flowchart TB
     subgraph PC["💻 The user's computer"]
         direction TB
         WIN["🪟 Desktop window (Electron)<br/>Chat · Summaries · Rules · Docs"]
-        TRAY["Tray icon +<br/>🔔 desktop notifications"]
         subgraph SRV["Local server (Python, FastAPI)"]
-            direction TB
-            POLL["Poller<br/>new messages every 2 s"]
-            PIPE["Pipeline<br/>rules → notify / mute → auto-reply"]
-            AGENT["Assistant<br/>quick commands + AI tool loop"]
-            TOOLS["Tools<br/>summary · search · history · rules · privacy"]
+            direction LR
+            POLL["Poller<br/>new messages every 2 s"] --> PIPE["Pipeline<br/>rules → notify / mute → auto-reply"]
+            AGENT["Assistant<br/>quick commands + AI tool loop"] --> TOOLS["Tools<br/>summary · search · history"]
         end
-        DB[("SQLite on disk<br/>messages 7 days · fetched 24 h<br/>rules · chats · summaries")]
+        DB[("SQLite on disk<br/>messages 7 days · full-text index<br/>rules · chats · summaries")]
+        TRAY["🔔 Desktop notifications"]
+        WIN <-->|"local only, token-locked"| SRV
+        SRV <--> DB
+        SRV --> TRAY
     end
-    subgraph NET["☁️ Internet"]
-        direction LR
-        WEBEX["Webex<br/>(REST API, as the user)"]
-        LLM["LLM service<br/>(OpenAI or a compatible gateway)"]
-    end
+    WEBEX["☁️ Webex<br/>REST API, as the user"]
+    LLM["☁️ LLM service<br/>OpenAI or a compatible gateway"]
 
-    WIN <-->|"local only, token-locked"| SRV
-    SRV --> TRAY
-    POLL -->|"GET new messages"| WEBEX
-    TOOLS -->|"GET older messages on demand"| WEBEX
-    PIPE -->|"POST auto-replies (🤖)"| WEBEX
-    POLL --> PIPE --> DB
-    AGENT --> TOOLS <--> DB
-    AGENT -->|"🟡 your words · 🔴 matching messages, redacted"| LLM
+    PC <-->|"messages in · 🤖 auto-replies out"| WEBEX
+    PC -->|"🟡 your words · 🔴 matching messages (diagram 2)"| LLM
 
     classDef cloud fill:#eef2ff,stroke:#6366f1,color:#1e1b4b
     classDef local fill:#f0fdf4,stroke:#16a34a,color:#14532d
@@ -136,7 +128,7 @@ sequenceDiagram
     W->>A: question (new topic or follow-up?)
     A->>L: 🟡 question + tool list (no messages)
     L-->>A: search_messages(words="tax app, taxation, progress, release")
-    A->>S: full-text index (FTS5), last 7 days
+    A->>S: full-text index (FTS5), last 7 days<br/>more matched words first, then BM25
     opt the period starts before the app did
         S->>X: GET older messages (max 5 spaces × 5 pages)
         X-->>S: messages (kept 24 h, never notify)
