@@ -56,6 +56,9 @@ def build_input(start_dt: datetime, end_dt: datetime, scope: str, sender: str = 
     # Newest first, so if there are too many we keep the most recent ones; then back to time order.
     rows = db.query_messages(categories=["regular"] if scope == "held" else None, start_utc=start_utc,
                              end_utc=end_utc, sender=sender or None, space=space or None, limit=5000)
+    # Counts cover everything in the period and filters, also for 'held' (counting needs no AI).
+    counts = _counts(rows if scope != "held" else db.query_messages(
+        start_utc=start_utc, end_utc=end_utc, sender=sender or None, space=space or None, limit=5000))
     rows, left_out = privacy.allowed(rows)
     truncated, total = len(rows) > cap, len(rows)
     rows = list(reversed(rows[:cap]))
@@ -71,7 +74,7 @@ def build_input(start_dt: datetime, end_dt: datetime, scope: str, sender: str = 
     oldest = db.oldest_message_time()
     return {
         "period": describe_period(start_dt, end_dt), "scope": scope,
-        "counts": db.count_by_category(start_utc, end_utc),
+        "counts": counts,
         "message_count": len(rows), "truncated": truncated, "total": total, "max": cap,
         "filters": {k: v for k, v in (("sender", sender), ("space", space)) if v},
         "sources": privacy.sources(rows, left_out),
@@ -80,11 +83,23 @@ def build_input(start_dt: datetime, end_dt: datetime, scope: str, sender: str = 
     }
 
 
+def _counts(rows: list[dict]) -> dict:
+    """high = actually notified (messages fetched later never notified), regular = stored quietly, self = mine."""
+    counts = {"high": 0, "regular": 0, "self": 0}
+    for row in rows:
+        kind = row["category"]
+        if kind == "high" and row.get("source") == "fetched":
+            kind = "regular"
+        counts[kind] = counts.get(kind, 0) + 1
+    return counts
+
+
 def _fallback_data(inp: dict) -> dict:
     """No LLM: list the latest messages per space so the summary is still useful."""
     by_space = [{"space": s["space"],
                  "points": [f"{m['sender']}: {m['text'][:140]}" for m in s["messages"][-3:]]} for s in inp["spaces"]]
-    return {"headline": f"{inp['message_count']} messages in {len(inp['spaces'])} spaces.",
+    headline = render("summary/fallback_headline.txt", messages=inp["message_count"], spaces=len(inp["spaces"])).strip()
+    return {"headline": headline,
             "highlights": [], "by_space": by_space, "action_items": [], "ai_written": False}
 
 

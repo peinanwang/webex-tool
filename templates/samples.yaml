@@ -351,3 +351,7 @@ chat/privacy.md:
   excluded_now: true
 
 ui/locked.html: {}
+
+summary/fallback_headline.txt:
+  messages: 5
+  spaces: 1

@@ -1,0 +1,7 @@
+{#
+  The headline of a summary made without the AI (it then lists the latest messages per space).
+  Placeholders:
+    messages: how many messages
+    spaces: in how many spaces
+#}
+{{ messages }} message{{ "s" if messages != 1 }} in {{ spaces }} space{{ "s" if spaces != 1 }}.
