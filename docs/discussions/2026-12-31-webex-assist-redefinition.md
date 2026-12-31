@@ -57,10 +57,21 @@ Smarter alerts (VIPs, keywords, mute, batching, quiet hours) · catching up ("wh
 - **No away switch:** auto-replies get an optional end time; no automatic summary on return (D-22). Webex has no message auto-reply and its status can't be set by API.
 - **Live triage:** option A, the AI only fills gaps (D-21).
 
-## Open
+## Open (at that point)
 
 Q9 (five confirmations) and Q10 (Embedded Apps, parked) in [decisions.md](../decisions.md#open-questions).
 
+## Later the same day: decided and built
+
+- The user accepted all recommendations (D-23; Q9 closed) and asked to build everything, labeling the **use case** of every feature in the docs and the test data, for reports and demos.
+- Built on branch `claude/webex-assist`, in five commits: rules by specificity + focus removal; search, history fetch, filtered summaries, privacy; guardrails (caps, topics, off-topic, `/pending`, `/ping`, optional assistant space); the desktop window (Chat · Summaries · Rules · Docs) with a desktop-only lock; sandbox, use cases, and docs.
+- Two refinements while building: search uses `LIKE` + scoring instead of FTS5 because FTS misses 2-character Chinese words (D-24); summaries fetch older history too, and the UI only opens in the desktop app (D-25).
+- Where each use case lives: [USE_CASES.md](../USE_CASES.md) (14 use cases, each with what to say, the 🟢/🟡/🔴 mark, sandbox steps, and the covering test). The sandbox world (Tax App project, manager Erin, noisy Monitor Bot, HR, Random, three weeks of fake Webex history) is in `scripts/ui_sandbox.py`; `python -m scripts.ui_sandbox scenarios` lists the demo.
+
+## Still open
+
+Q10 (Embedded Apps, parked), Q7 (may message content go to the LLM gateway; the privacy controls are built either way), Q8 (auto-replies as a person), and the deployment questions Q1–Q6 in [decisions.md](../decisions.md#open-questions).
+
 ## Next
 
-The user answers Q9 and says go. Then: rework the desktop window (Chat with history, Summaries, Rules, Docs), replace focus mode and categories with rule actions, add search with on-demand history fetch, add the guardrails, and extend the sandbox to simulate each scenario, with a test list of phrases and expected results.
+The user tries the sandbox and the desktop app at home, then checks [VERIFY.md](../VERIFY.md) with real accounts. After that, one pull request from `claude/webex-assist` into `v2` (D-23). Possible later: a "what was sent to the AI" local log, encryption at rest, the AI usage view in the window as a chart.

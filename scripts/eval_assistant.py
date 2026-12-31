@@ -43,6 +43,17 @@ CASES = [
     ("keep me posted on anything about the budget", ["watch"]),
     ("what words am I watching?", ["list_watches"]),
     ("stop watching deploy", ["unwatch"]),
+    # Webex Assist use cases (docs/USE_CASES.md)
+    ("what happened in the last 3 hours?", ["summarize"]),                                 # UC-1
+    ("what did Carol say this week?", ["summarize"]),                                      # UC-2
+    ("who talked about the release?", ["search_messages"]),                                # UC-3
+    ("so what's the status of the release?", ["answer_from_messages"]),                     # UC-4
+    ("Monitor Bot says outage all day, mute it", ["find_contacts", "add_rule"]),            # UC-7
+    ("mute Random", ["find_spaces", "add_rule"]),                                          # UC-8
+    ("I'm visiting a client until 6pm, tell people I'll reply tonight", ["add_auto_reply"]),  # UC-9
+    ("what do I still need to answer?", ["pending_replies"]),                              # UC-10
+    ("never send the Random space to the AI", ["set_space_excluded"]),                     # UC-11
+    ("what do you send to the AI?", ["get_privacy"]),                                      # UC-11
 ]
 
 
@@ -52,6 +63,7 @@ def _seed() -> None:
         ("bob@example.com", "Bob Chen", "Bob Chen", "can you review my PR?"),
         ("carol@example.com", "Carol Diaz", "Team Chat", "release moved to Friday"),
         ("carol@example.com", "Carol Diaz", "Random", "cake in the kitchen"),
+        ("monitor-bot@example.com", "Monitor Bot", "Team Chat", "outage: disk 91% on build-02"),
     ]):
         db.insert_message({"id": f"m{i}", "room_id": f"r-{room}", "room_title": room,
                            "room_type": "direct" if room == name else "group", "person_id": f"p{i}",
@@ -64,13 +76,12 @@ def _seed() -> None:
 def main() -> None:
     if not llm.is_configured():
         raise SystemExit("Set OPENAI_API_KEY in .env first.")
-    from shared import agent, summary
+    from shared import agent
     with tempfile.TemporaryDirectory() as tmp:
         db.DB_PATH = Path(tmp) / "eval.db"
         config.OUTBOX_DIR = Path(tmp) / "outbox"
         db.init_db()
         _seed()
-        summary.summarize_session_in_background = lambda session_id: None  # don't post anything
         passed, original = 0, agent.tools.call
         for request, expected in CASES:
             calls = []

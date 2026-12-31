@@ -1,4 +1,8 @@
-"""The pipeline: routing, and "notify when a rule (or an @mention) says so" (D-21). Run: pytest"""
+"""The pipeline: routing, and "notify when a rule (or an @mention) says so" (D-21). Run: pytest
+
+Use cases (docs/USE_CASES.md): UC-6 notify me about what matters (a Notify rule alerts right away, an
+@mention alerts with no rule); own messages and our own posts are never triaged.
+"""
 
 import pytest
 

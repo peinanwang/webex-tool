@@ -44,3 +44,17 @@ Webex has no full-text search API for regular users, so the app downloads messag
 ## Go deeper
 
 "SQLite FTS5 BM25", "sentence embeddings", "sqlite-vec", "reciprocal rank fusion", "RAG evaluation faithfulness", "prompt injection indirect".
+
+## Update 2026-12-31: what Webex Assist actually does
+
+**TL;DR:** keyword search with an AI in front of it. The AI turns "who talked about the tax app progress?" into words (`tax app, taxation, 报税, progress, release`); a plain SQL scan finds messages containing any of them and ranks them by how many they contain (`shared/search.py`). No embeddings, no message leaves the computer. Only when the user asks for a written answer do the top matches go to the AI (that's the "RAG" part: retrieve, then generate, with the sources listed).
+
+Why not FTS5 after all (decision D-24): FTS5's default tokenizer treats a run of Chinese characters as one token, and the `trigram` tokenizer needs at least three characters, so 2-character words like 报税 (tax filing) are missed. A scan with `LIKE` handles both scripts and is fast enough for one person's week of messages (thousands of rows, milliseconds). Whole-word matching for Latin script ("prod" doesn't match "product") reuses the keyword-rule matcher.
+
+| Approach | Finds "tax filing" when the message says 报税? | Sends messages to an AI? | Cost |
+|---|---|---|---|
+| Plain keyword | No | No | Free |
+| AI-expanded keywords (ours) | Yes, if the AI lists 报税 | No (only the question) | One small AI call |
+| Embeddings (semantic) | Usually | Yes, every message (or a local model) | An embedding per message |
+
+**Go deeper:** "query expansion", "SQLite FTS5 trigram tokenizer", "BM25", "hybrid search".

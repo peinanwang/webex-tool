@@ -1,4 +1,8 @@
-"""Unit tests for the rules engine. Run: pytest"""
+"""Unit tests for the rules engine. Run: pytest
+
+Use cases (docs/USE_CASES.md): UC-6/7/8 (notify, mute a sender, mute a space). The scenario versions are
+in test_rule_precedence.py.
+"""
 
 from shared.rules import evaluate
 

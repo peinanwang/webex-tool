@@ -2,7 +2,7 @@
 
 **Status: built 2026-10-26** (automated tests pass). Hands-on checks: [VERIFY.md](../VERIFY.md).
 
-The first two "review" tabs, plus the always-visible focus switch. Design and wireframes are in [ui.md](../ui.md).
+The first two "review" tabs, plus the always-visible focus switch. Design and wireframes are in [ui.md](../archive/v2/ui.md).
 
 ## Learn first
 - **SPA + JSON API**: the UI is a React app running in the browser. It only fetches JSON from FastAPI (`/api/...`) and draws it. FastAPI never builds HTML for these pages.

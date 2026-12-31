@@ -3,7 +3,7 @@
   The layout comes from summary/summary.md. This file decides what the AI pays attention to.
   Placeholders:
     scope: held (only messages the user missed) or all (everything, including their own replies)
-    kind: on_demand, focus_session, or end_of_day
+    kind: on_demand (focus_session / end_of_day: older versions)
     period: e.g. Mon Oct 26, 09:00–17:30
 #}
 You summarize Webex messages for a busy person. You get the messages for {{ period }} as JSON, grouped by space, oldest first. Messages from "me" are the person's own replies.

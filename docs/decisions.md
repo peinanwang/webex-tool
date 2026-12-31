@@ -132,3 +132,14 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 - **Name:** "Webex Assist" in the product; the repository keeps its name.
 *Supersedes:* Q9 (removed from open questions).
 
+
+### D-24 · 2026-12-31 · Active
+**Search uses SQL `LIKE` plus word scoring, not SQLite FTS5 (refines D-23's search line).**
+The AI turns the question into words (both languages); `shared/search.py` finds messages containing any of them and ranks them by how many they contain, then by date. Latin-script words match as whole words (optional plural), Chinese as substrings: the same matcher as keyword rules.
+*Why:* FTS5's default tokenizer doesn't split Chinese, and the trigram tokenizer misses 2-character words like 报税. At one user's volume (7 days, a few thousand messages) a scan takes milliseconds. *Next step if data grows:* FTS5 (trigram) for 3+ character terms, `LIKE` for shorter ones.
+
+### D-25 · 2026-12-31 · Active
+**The UI only opens in the desktop app; summaries fetch older history like searches do.**
+- The Electron app starts the server with a random `APP_TOKEN` and adds it as `X-App-Token` to every request of its window; the server answers anything else with 403 and a short page. No token (terminal, sandbox, tests) = no lock.
+- `summarize` fetches the missing part from Webex too when its period starts before the app started (same limits as search).
+*Why:* D-20 says the data is only visible in the app; a browser tab on `localhost` would bypass that. A per-start secret needs no login screen. Summaries of "two weeks ago" should work the same as searches.

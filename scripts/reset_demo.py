@@ -3,13 +3,13 @@
     python -m scripts.reset_demo
     python -m scripts.reset_demo --clear-outbox     # also delete the mocked emails
 
-Clears messages, chat history, summaries, and **all rules**; resets
-the focus profile to the default. Keeps your login and the Webex Assistant space. Stop the listener
-first.
+Clears messages (incl. fetched history), chat history, summaries, **all rules and auto-replies**, and
+today's AI usage; resets the profile to the default. Keeps your login, excluded spaces, and the Webex
+Assistant space. Stop the app first.
 
-With no rules, triage uses its defaults: an @mention of you is High, and everything else is decided
-by AI triage (or is Regular if AI triage is off). Rules are then created by chatting with the
-assistant ("notify me when Bob writes"), or on the web page's Rules tab.
+With no rules, an @mention of you notifies and everything else is stored quietly (or decided by profile
+live triage if AI_TRIAGE=on). Rules are then created by chatting ("notify me when Bob writes", "mute
+Random"), or on the Rules tab.
 (`python -m scripts.seed_rules` still exists if you ever want a quick starter set.)
 """
 
@@ -29,17 +29,22 @@ def main() -> None:
     db.clear_activity()
     db.delete_all_rules(restart_numbering=True)  # messages are gone, so the next rule can be #1 again
     # Start polling from now, so messages sent before the reset aren't imported again.
+    with db.connect() as conn:
+        conn.execute("DELETE FROM auto_replies")
     db.kv_delete_prefix("poll_cursor:")
+    db.kv_delete_prefix("fetched_from:")   # older history will be fetched again when asked
+    db.kv_delete_prefix("ai_calls:")
+    db.kv_delete_prefix("current_topic_id")
     db.kv_set("poll_started_at", now_webex_utc())
     triage_ai.set_profile(triage_ai.DEFAULT_PROFILE)
 
     if args.clear_outbox and config.OUTBOX_DIR.exists():
         shutil.rmtree(config.OUTBOX_DIR)
 
-    print("Reset done. Focus is OFF. Rules: none.")
-    print("With no rules: @mentions of you are High; everything else is decided by AI triage "
-          f"({'on' if triage_ai.enabled() else 'off: no OpenAI key or AI_TRIAGE=off, so Regular'}).")
-    print("Create rules by chatting in the Webex Assistant space, e.g. \"notify me when Bob writes\".")
+    print("Reset done. Rules: none. Auto-replies: none.")
+    print("With no rules: @mentions of you notify; everything else is stored quietly"
+          f"{' (profile live triage is on)' if triage_ai.enabled() else ''}.")
+    print("Create rules by chatting, e.g. \"notify me when Bob writes\" or \"mute Random\".")
 
 
 if __name__ == "__main__":

@@ -42,3 +42,9 @@ Companies push software with **MDM / endpoint management** (e.g. Microsoft Intun
 ## Go deeper
 
 "Electron security checklist", "contextBridge preload", "Tauri vs Electron", "PyInstaller sidecar", "macOS notarization", "MSIX / pkg installers", "MDM app deployment".
+
+## Update 2026-12-31: keeping a local web UI inside the app
+
+A sidecar server on `localhost` can be opened by any browser on the machine, and any local program can call its API. Webex Assist's Electron app closes the browser door with a **per-start secret**: it generates a random token, passes it to the Python server as an environment variable (`APP_TOKEN`), and adds it as a header (`X-App-Token`) to every request its window makes, using `session.webRequest.onBeforeSendHeaders`. The server rejects requests without it. Because the window's requests carry it automatically, the React code doesn't change, and server-sent events and file downloads work too.
+
+What it is not: protection against malware running as the same user (it could read the process environment). For that you'd need OS-level measures. Alternatives: a Unix socket or named pipe instead of TCP; Electron's custom protocol (`protocol.handle`) so there's no HTTP port at all; Tauri's IPC. See `listener/main.py` (`desktop_only`) and `desktop/main.js`.

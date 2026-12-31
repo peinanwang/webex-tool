@@ -6,12 +6,12 @@ Why v2: a field test on a restricted corporate network showed that the bot is bl
 
 Work one phase at a time. A phase is done only when its **checkpoint** passes. Each phase has a detail file in [`phases/`](phases/).
 
-**Status (2026-10-26):** Phases 3–11 are built and covered by automated tests (`pytest`). Phases marked [x] are code-complete; their hands-on checks with real Webex accounts are in **[VERIFY.md](VERIFY.md)**.
+**Status (2026-12-31):** Phases 3–11 are built. On top of them, the product was redefined as **Webex Assist** (D-20…D-25): desktop only, no focus mode, Notify / Mute rules by specificity, auto-replies with an end time, summaries by period / person / space, local search, history fetch, privacy controls, guardrails. Hands-on checks with real accounts: **[VERIFY.md](VERIFY.md)**; use cases: **[USE_CASES.md](USE_CASES.md)**. The v2 checks (with focus mode) are archived in [archive/v2/VERIFY.md](archive/v2/VERIFY.md).
 
 ## The big picture
 
 - **AI tools**: what the assistant can do. See [ai-tools.md](ai-tools.md).
-- **Web UI**: tabs, wireframes, and why each one exists. See [ui.md](ui.md).
+- **Web UI**: v2 design in [archive/v2/ui.md](archive/v2/ui.md); the Webex Assist window (Chat · Summaries · Rules · Docs) is described in [architecture.md](architecture.md#10-web-ui).
 - **Architecture**: processes, data, and message flow. See [architecture.md](architecture.md).
 - **Templates**: every message the product sends is a file in `templates/` that a non-technical teammate can edit. See [Phase 4](phases/phase-4-templates-relay.md).
 
@@ -131,3 +131,4 @@ Add a dated line each time a phase is finished or a decision changes.
 - 2026-12-30 — **Auto-replies (D-19)**: `shared/auto_reply.py`, tables `auto_replies` + `auto_reply_log`, 4 tools, `/autoreply`, Rules page section. Sent as A with a "🤖" marker; cooldown per person per space; never answers 🤖 messages. The UI sandbox prints auto-replies instead of sending them.
 - 2026-12-31 — **Redefinition as Webex Assist** (discussion only, nothing built): desktop app only, data on the laptop only (D-20); no focus mode; rules do notify / ignore / auto-reply; search with on-demand history fetch; guardrails. Waiting on Q9. See [discussions/2026-12-31-webex-assist-redefinition.md](discussions/2026-12-31-webex-assist-redefinition.md).
 - 2026-12-31 — Decisions D-21 (rule actions notify / mute / auto-reply; most specific rule wins: person > space > keyword > @mention; live triage only fills gaps; see [rule-precedence.md](rule-precedence.md)) and D-22 (no focus mode or away switch; auto-replies with an end time).
+- 2026-12-31 — **Webex Assist built** (branch `claude/webex-assist`): rules decide Notify / Mute by specificity (D-21, `tests/test_rule_precedence.py`); focus mode and the 23:59 summary removed; auto-replies with an end time (D-22); summaries by hours / person / space; local search + AI written answers; on-demand history fetch (24 h); excluded spaces + redaction; AI usage caps, chat topics, off-topic reply, `/pending`, `/ping`; the Webex Assistant space optional (off); desktop window Chat · Summaries · Rules · Docs with a desktop-only token lock (D-25); search by `LIKE` + scoring (D-24). Sandbox rebuilt around the use cases; new `docs/USE_CASES.md`, `docs/USER_GUIDE.md`, `docs/VERIFY.md`, `docs/DEMO.md` (v2 versions archived).

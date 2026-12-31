@@ -1,4 +1,8 @@
-"""Keyword-first triage (D-18): multi-term keyword rules, topics and the focus profile turned into keywords."""
+"""Keyword-first triage (D-18): multi-term keyword rules, topics and the focus profile turned into keywords.
+
+Use cases (docs/USE_CASES.md): UC-6 "watch for the word outage" (whole words, both languages) and
+UC-12 "describe what matters, get rules" (/profile → proposal → /profile apply).
+"""
 
 import pytest
 

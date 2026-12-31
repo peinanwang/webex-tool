@@ -16,7 +16,7 @@ from shared.timeutil import now_webex_utc
 # Each table is its own string so a migration can create a fresh copy of one table.
 KV_TABLE = """
 -- Small key/value store: OAuth tokens, A's personId, webhook id, polling cursors,
--- focus mode state, focus profile, Webex Assistant space id.
+-- focus profile, excluded spaces, AI usage counters, chat topic, Webex Assistant space id.
 CREATE TABLE IF NOT EXISTS kv (
     key        TEXT PRIMARY KEY,
     value      TEXT NOT NULL,
@@ -686,9 +686,10 @@ def mark_summary_delivered(summary_id: int, delivered_to: str) -> None:
 # --- demo reset ---
 
 def clear_activity() -> None:
-    """Delete messages, chat, summaries, and focus sessions. Keeps rules, login, and cursors."""
+    """Delete messages, chat (and its topics), summaries, and logs. Keeps rules, login, and cursors."""
     with connect() as conn:
-        for table in ("messages", "chat_messages", "summaries", "focus_sessions", "app_posts", "auto_reply_log"):
+        for table in ("messages", "chat_messages", "chat_topics", "summaries", "focus_sessions", "app_posts",
+                      "auto_reply_log"):
             conn.execute(f"DELETE FROM {table}")
 
 

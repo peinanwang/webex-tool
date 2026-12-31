@@ -1,5 +1,5 @@
 {#
-  Post in your Webex Assistant space when a High priority message arrives (focus mode on).
+  Post in your Webex Assistant space (if it's on) when a Notify rule or an @mention matches a message.
   Placeholders:
     sender: display name of the person who wrote
     sender_email: their email

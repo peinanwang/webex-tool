@@ -1,5 +1,6 @@
 """The six scenarios of docs/rule-precedence.md (D-21), one test each. Also good demo material.
 
+Use cases (docs/USE_CASES.md): UC-7 mute one noisy sender, UC-8 mute a noisy space, UC-6 notify.
 The rule: the most specific rule wins (person > space > keyword > the default @mention alert);
 at the same level, mute wins. 'high' = notify, 'regular' = mute / stored.
 """

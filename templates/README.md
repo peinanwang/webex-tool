@@ -9,7 +9,7 @@ The easiest way to edit is the **Templates** page in the Webex Focus web app (`h
 | Folder | What's in it | Who sees it |
 |---|---|---|
 | `notify/` | The alert when a High priority message arrives (Webex Assistant post + desktop notification) | You, in Webex and on your desktop |
-| `chat/` | The assistant's replies: rules, focus mode, search results, help, errors | You, in the Webex Assistant chat |
+| `chat/` | The assistant's replies: rules, auto-replies, search results, summaries, privacy, help, errors | You, in the Chat tab (and the Webex Assistant space if it's on) |
 | `summary/` | The layout of summaries, and the summary email | You, in chat, the Summaries page, and email |
 | `prompts/` | Instructions for the AI (persona, how to summarize, how to triage) | Only the AI |
 

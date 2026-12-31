@@ -16,8 +16,10 @@ Then read only what the task needs:
 | Phases, status, status log | [`PLAN.md`](PLAN.md) and [`phases/`](phases/) |
 | **Rule actions and precedence** (who gets notified, mute, auto-reply) | [`rule-precedence.md`](rule-precedence.md) |
 | The AI assistant's tools | [`ai-tools.md`](ai-tools.md) |
-| The web UI | [`ui.md`](ui.md) |
+| **Use cases** (for reports and demos: what to say, what you see, what the AI sees, which test) | [`USE_CASES.md`](USE_CASES.md) |
+| The user guide (also shown in the app's Docs tab) | [`USER_GUIDE.md`](USER_GUIDE.md) |
 | Hands-on checks with real accounts | [`VERIFY.md`](VERIFY.md), demo script in [`DEMO.md`](DEMO.md) |
+| The v2 web UI design (Triage / Templates tabs, focus switch; superseded) | [`archive/v2/ui.md`](archive/v2/ui.md) |
 | Concepts explained (networking, OAuth, desktop apps, search, …) | [`learn/`](learn/) |
 | The smallest working version (start here to rebuild) | [`../mini/README.md`](../mini/README.md) |
 | The desktop app prototype (Electron) | [`../desktop/README.md`](../desktop/README.md) |
@@ -37,7 +39,9 @@ docs/
 │   └── <topic>.md
 ├── PLAN.md            ← roadmap, phases, status log
 ├── phases/            ← detail for each phase
-├── ai-tools.md · ui.md · VERIFY.md · DEMO.md · webex-mcp-analysis.md
+├── USE_CASES.md       ← every use case with its AI mark, sandbox steps, and test
+├── USER_GUIDE.md      ← for users; rendered in the app's Docs tab
+├── ai-tools.md · VERIFY.md · DEMO.md · webex-mcp-analysis.md
 └── archive/           ← superseded docs (don't update)
 ```
 
@@ -54,6 +58,7 @@ Update docs **in the same session** as the change, before the final commit. Smal
 | A **phase** finished or its scope changed | `PLAN.md` checkbox + status log line, and the phase file |
 | A **concept** was explained that the owner may not know (a protocol, a pattern, a tool, a trade-off) | A note in `learn/` (new file or a new section in an existing one) and a line in `learn/README.md` |
 | A **Webex fact** was learned the hard way | The *Webex facts* section of `CLAUDE.md` |
+| A **user-facing feature** was added or changed | Its use case in `USE_CASES.md` (AI mark, what to say, sandbox steps, test) and, if users need it, `USER_GUIDE.md` |
 
 How to write:
 

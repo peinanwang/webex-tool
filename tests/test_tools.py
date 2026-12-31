@@ -1,4 +1,8 @@
-"""The tool registry: what the assistant, MCP, and the UI can do. Run: pytest"""
+"""The tool registry: what the assistant, MCP, and the UI can do. Run: pytest
+
+Use cases (docs/USE_CASES.md): UC-1/2 summaries (and their no-AI fallback), UC-3 search, UC-6 rules,
+"how's today looking?" (get_status).
+"""
 
 import pytest
 

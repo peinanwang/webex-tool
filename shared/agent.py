@@ -1,6 +1,6 @@
 """The assistant: turns one message from A into a reply.
 
-1. Slash commands (/help, /mode, /profile, /watch, /topic, /rules, /rule, /summary; see SLASH_COMMANDS) run a
+1. Slash commands (/help, /status, /summary, /search, /pending, /rules, /autoreply, /privacy, /new, ...; see SLASH_COMMANDS) run a
    tool directly: instant, free, and they work even when the LLM is down.
 2. Anything else goes to the LLM with the tool list. The tool-calling loop:
    ask the model → if it wants a tool, run it and send the result back → repeat until it answers in

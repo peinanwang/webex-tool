@@ -1,4 +1,8 @@
-"""The assistant loop, with a fake LLM (no API calls). Run: pytest"""
+"""The assistant loop, with a fake LLM (no API calls). Run: pytest
+
+Use cases (docs/USE_CASES.md): every quick command works with no AI (🟢), e.g. UC-1 /summary 3h,
+UC-9 /autoreply 18:00, UC-10 /pending; plain-language requests go through the tool loop (🟡).
+"""
 
 import pytest
 

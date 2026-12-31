@@ -55,7 +55,6 @@ chat/rule_test.md:
   reason: "rule#3 keyword=urgent"
   decided_by: rule
   ai_would_decide: false
-  focus_on: false
   text: "urgent: server down"
   sender: carol@example.com
   space: Team Chat
@@ -175,11 +174,10 @@ prompts/assistant.md:
   now: Monday 2026-10-26 14:05
   today: "2026-10-26"
   timezone: PDT
-  focus_on: true
 
 prompts/summarize.md:
-  scope: held
-  kind: focus_session
+  scope: all
+  kind: on_demand
   period: "Mon Oct 26, 13:00–15:10"
 
 prompts/triage.md:

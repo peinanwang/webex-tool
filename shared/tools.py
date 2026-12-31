@@ -396,7 +396,7 @@ def summarize(hours: float = 0, start: str = "", end: str = "", sender: str = ""
 
 @tool
 def list_summaries(kind: Literal["", "on_demand", "focus_session", "end_of_day"] = "", limit: int = 10) -> dict:
-    """List saved summaries, newest first. kind: 'on_demand', 'focus_session', 'end_of_day', or '' for all."""
+    """List saved summaries, newest first. kind: '' for all (the others are kinds made by older versions)."""
     rows = [summary.summary_view(r) for r in db.list_summaries(kind or None, max(1, min(limit, 50)))]
     for r in rows:
         del r["markdown"]
