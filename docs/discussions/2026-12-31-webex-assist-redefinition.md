@@ -50,6 +50,13 @@ Possible with the REST API: `GET /v1/messages?roomId=&before=&max=` pages back t
 
 Smarter alerts (VIPs, keywords, mute, batching, quiet hours) · catching up ("what happened in the last 3 hours / this week in a space / from a person") · not missing replies (pending list, "remind me to answer Bob") · answering for the user (auto-replies, quick replies, drafts) · controlling Webex by chat (send a message, share a summary) · status and calendar (later) · handover after a holiday.
 
+## Follow-up the same day (user's comments)
+
+- **Search:** semantic search would need embeddings (send every message to the AI, or a local model, ruled out by D-17). Proposed instead: the AI expands the question into words (both languages) 🟡, SQLite full-text search (FTS5) finds and ranks them 🟢, and a written answer from the top results only on request 🔴. Precise for named things (projects, people, spaces); can miss vague ideas. Not yet confirmed by the user.
+- **Mute kept** as an exception rule ("listen for outage, but not from Dave"). Precedence decided: most specific wins (D-21, [rule-precedence.md](../rule-precedence.md)).
+- **No away switch:** auto-replies get an optional end time; no automatic summary on return (D-22). Webex has no message auto-reply and its status can't be set by API.
+- **Live triage:** option A, the AI only fills gaps (D-21).
+
 ## Open
 
 Q9 (five confirmations) and Q10 (Embedded Apps, parked) in [decisions.md](../decisions.md#open-questions).

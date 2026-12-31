@@ -14,6 +14,7 @@ Then read only what the task needs:
 |---|---|
 | How the system works / rebuild it elsewhere | [`architecture.md`](architecture.md) |
 | Phases, status, status log | [`PLAN.md`](PLAN.md) and [`phases/`](phases/) |
+| **Rule actions and precedence** (who gets notified, mute, auto-reply) | [`rule-precedence.md`](rule-precedence.md) |
 | The AI assistant's tools | [`ai-tools.md`](ai-tools.md) |
 | The web UI | [`ui.md`](ui.md) |
 | Hands-on checks with real accounts | [`VERIFY.md`](VERIFY.md), demo script in [`DEMO.md`](DEMO.md) |
@@ -28,6 +29,7 @@ docs/
 ├── README.md          ← this file: reading order + documentation rules
 ├── architecture.md    ← the whole system in one file (enough to rebuild it)
 ├── decisions.md       ← decision log (numbered, dated) + open questions
+├── rule-precedence.md ← rule actions + precedence (D-21): read before touching triage
 ├── discussions/       ← one file per working session that discussed direction
 │   └── YYYY-MM-DD-topic.md
 ├── learn/             ← concept notes for the owner's own learning

@@ -110,3 +110,14 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 *Why:* chat history is sensitive; a user such as an executive should keep it on their own laptop only. One way in (the desktop app) is also simpler to explain, approve, and support.
 *Note:* Electron draws its window with web technology, so the UI code stays in `ui/`; only the "open it in a browser" path goes away.
 *Supersedes:* the "Web UI" parts of the v2 plan (Phases 8, 9 and 11 views that are removed).
+
+### D-21 · 2026-12-31 · Active
+**Rule actions are notify / mute / auto-reply, and the most specific rule wins: person > space > keyword > the default @mention alert; at the same level, mute wins.** Messages that match no rule are stored only (an @mention notifies by default). Profile live triage stays behind a switch (off by default) and only judges messages no rule matched (option A): it never overrides a rule, never sees muted messages, and never changes rules by itself. Full description and scenarios: [rule-precedence.md](rule-precedence.md).
+*Why:* "mute always wins" hides a manager posting in a muted space; "notify always wins" makes mute useless. "More specific wins" gives the expected result in every scenario we listed and fits in one sentence.
+*Supersedes:* the v2 precedence "high > regular" (CLAUDE.md "Triage semantics", D-18 ordering). High / Regular become notify / stored.
+
+### D-22 · 2026-12-31 · Active
+**No focus mode and no "away" switch. Auto-replies can have an end time instead.** Example: "visiting a client until 6 pm: answer every 1:1 message and @mention with …" creates an auto-reply that stops by itself at 18:00. It can target one person, a space, a keyword, or all 1:1 messages and @mentions. Coming back is up to the user ("what happened in the last 3 hours?"); nothing is summarized automatically.
+*Why:* the user's real case is being away from Webex (client visit, offline event), not a focus switch. Webex has no message auto-reply (its Out of Office status comes from Outlook / Google automatic replies and is only displayed), and its status cannot be set through the API (People API status is read-only), so the app cannot change the Webex status.
+*Supersedes:* focus mode (Phase 3), the focus-off summary (Phase 7), and the "focus only" auto-reply condition in D-19.
+
