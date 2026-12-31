@@ -9,14 +9,14 @@ Guards (an auto-reply that misfires is visible to other people, so be strict):
 - Never answer a message that itself starts with "🤖": that's another app's auto-reply or assistant
   post. Without this, two people who both use the app would answer each other forever.
 - Cooldown: at most one auto-reply per person per space every AUTO_REPLY_COOLDOWN_HOURS.
-- `focus_only` auto-replies (the default) only fire while focus mode is on.
+- An auto-reply with an end time (`until`, e.g. "visiting a client until 18:00") stops by itself (D-22).
 - The reply never quotes the incoming message.
 No AI is involved: matching reuses the keyword rules' logic (shared/rules.py).
 """
 
 from datetime import timedelta
 
-from shared import assistant_space, config, db, focus
+from shared import assistant_space, config, db
 from shared import webex_client as wx
 from shared.log import log
 from shared.rules import keyword_matches
@@ -39,12 +39,17 @@ def matches(auto_reply: dict, row: dict) -> bool:
     return False
 
 
-def pick(row: dict, auto_replies: list[dict], focus_on: bool) -> dict | None:
-    """The auto-reply to send for this message (oldest matching one), or None. Pure: easy to test."""
+def is_active(auto_reply: dict, now_utc: str) -> bool:
+    """On, and not past its end time (Webex UTC strings compare correctly as text)."""
+    return bool(auto_reply.get("enabled", 1)) and not (auto_reply.get("until") and auto_reply["until"] <= now_utc)
+
+
+def pick(row: dict, auto_replies: list[dict], now_utc: str) -> dict | None:
+    """The auto-reply to send for this message (oldest active match), or None. Pure: easy to test."""
     if (row.get("text") or "").lstrip().startswith(MARKER):
         return None
     for ar in auto_replies:
-        if ar.get("enabled", 1) and (focus_on or not ar["focus_only"]) and matches(ar, row):
+        if is_active(ar, now_utc) and matches(ar, row):
             return ar
     return None
 
@@ -61,7 +66,7 @@ def maybe_reply(row: dict) -> dict | None:
     """Send an auto-reply for this stored message if one applies. Returns what was sent, or None.
     Never raises: a failed auto-reply must not stop the message from being processed."""
     try:
-        ar = pick(row, db.list_auto_replies(enabled_only=True), focus.is_on())
+        ar = pick(row, db.list_auto_replies(enabled_only=True), now_webex_utc())
         if not ar or row.get("room_id") == assistant_space.room_id() or _in_cooldown(row):
             return None
         sender = row.get("person_name") or row.get("person_email") or ""

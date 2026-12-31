@@ -1,9 +1,9 @@
-"""Reset to a clean demo state: no rules, nothing stored, focus off.
+"""Reset to a clean demo state: no rules, nothing stored.
 
     python -m scripts.reset_demo
     python -m scripts.reset_demo --clear-outbox     # also delete the mocked emails
 
-Clears messages, chat history, summaries, focus sessions, and **all rules**; turns focus off; resets
+Clears messages, chat history, summaries, and **all rules**; resets
 the focus profile to the default. Keeps your login and the Webex Assistant space. Stop the listener
 first.
 
@@ -28,8 +28,6 @@ def main() -> None:
     db.init_db()
     db.clear_activity()
     db.delete_all_rules(restart_numbering=True)  # messages are gone, so the next rule can be #1 again
-    db.kv_set("focus_mode", "off")
-    db.kv_set("focus_session_id", "")
     # Start polling from now, so messages sent before the reset aren't imported again.
     db.kv_delete_prefix("poll_cursor:")
     db.kv_set("poll_started_at", now_webex_utc())

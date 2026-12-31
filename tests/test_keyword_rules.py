@@ -35,10 +35,10 @@ def test_labelled_keyword_rule_reason_uses_the_label():
 
 def test_ai_triage_and_daily_summary_are_off_by_default():
     import importlib, os
-    saved = {k: os.environ.pop(k, None) for k in ("AI_TRIAGE", "EOD_ENABLED")}
+    saved = {k: os.environ.pop(k, None) for k in ("AI_TRIAGE", "RETENTION_DAYS")}
     try:
         cfg = importlib.reload(config)
-        assert cfg.AI_TRIAGE is False and cfg.EOD_ENABLED is False
+        assert cfg.AI_TRIAGE is False and cfg.RETENTION_DAYS == 7 and not hasattr(cfg, "EOD_ENABLED")
     finally:
         for k, v in saved.items():
             if v is not None:

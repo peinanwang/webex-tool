@@ -73,16 +73,14 @@ TRIAGE_MODEL = os.getenv("TRIAGE_MODEL", "") or LLM_MODEL
 TRIAGE_TIMEOUT = float(os.getenv("TRIAGE_TIMEOUT", "8"))
 
 # --- Summaries & email (email is mocked: written to OUTBOX_DIR) ---
-# Delete stored messages older than this many days (0 = keep everything). Checked at startup and daily.
-RETENTION_DAYS = int(os.getenv("RETENTION_DAYS", "0"))
+# Delete live messages older than this many days (0 = keep everything), and messages fetched on demand
+# from Webex this many hours after they were fetched (D-23). Checked at startup and every hour.
+RETENTION_DAYS = int(os.getenv("RETENTION_DAYS", "7"))
+FETCHED_TTL_HOURS = float(os.getenv("FETCHED_TTL_HOURS", "24"))
 
 # Auto-replies: answer the same person in the same space at most once per this many hours.
 AUTO_REPLY_COOLDOWN_HOURS = float(os.getenv("AUTO_REPLY_COOLDOWN_HOURS", "4"))
 
-# Off by default (D-18): summaries are made when the user asks (and when focus mode ends).
-EOD_ENABLED = _flag("EOD_ENABLED", "off")
-EOD_TIME = os.getenv("EOD_TIME", "23:59")
-EOD_SCOPE = os.getenv("EOD_SCOPE", "all")
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "outbox")
 EMAIL_TO = os.getenv("EMAIL_TO", "")          # empty = A's Webex email
 EMAIL_FROM = os.getenv("EMAIL_FROM", "webex-focus@localhost")

@@ -13,9 +13,10 @@ listener/api.py); reply() itself only computes it.
 """
 
 import json
+import re
 from datetime import datetime
 
-from shared import config, db, focus, llm, tools
+from shared import config, db, llm, tools
 from shared.log import log
 from shared.templates import render
 from shared.timeutil import parse_webex
@@ -29,22 +30,6 @@ def _out(outcome: dict) -> tuple[str, list]:
 
 def _usage(command: str) -> tuple[str, list]:
     return render("chat/unknown_command.md", command=command), []
-
-
-def _summary_of_last_focus_session() -> tuple[str, list]:
-    session = db.last_focus_session()
-    if not session:
-        return render("chat/error.md", message="There hasn't been a focus session yet."), []
-    end = session["ended_at"] or None
-    return _out(tools.call("summarize", {"start": parse_webex(session["started_at"]).isoformat(timespec="minutes"),
-                                         "end": parse_webex(end).isoformat(timespec="minutes") if end else "",
-                                         "scope": "held"}))
-
-
-def _slash_mode(arg: str):
-    if arg.lower() in ("on", "off"):
-        return _out(tools.call("set_focus_mode", {"on": arg.lower() == "on"}))
-    return _out(tools.call("get_focus_status")) if not arg else _usage(f"/mode {arg}")
 
 
 def _slash_rule(arg: str):
@@ -78,13 +63,15 @@ def _slash_autoreply(arg: str):
         if action == "delete":
             return _out(tools.call("delete_auto_reply", {"auto_reply_id": ar_id}))
         return _out(tools.call("set_auto_reply_enabled", {"auto_reply_id": ar_id, "enabled": action == "on"}))
-    # Anything else is the reply text: answer 1:1 messages and @mentions while focus is on.
+    # Anything else is the reply text for 1:1 messages and @mentions. A leading time is the end time:
+    # "/autoreply 18:00 Visiting a client, I'll reply tonight."
+    until, _, rest = arg.partition(" ")
+    if re.fullmatch(r"\d{1,2}:\d{2}", until) and rest.strip():
+        return _out(tools.call("add_auto_reply", {"reply": rest.strip(), "until": until}))
     return _out(tools.call("add_auto_reply", {"reply": arg}))
 
 
 def _slash_summary(arg: str):
-    if arg.lower() == "focus":
-        return _summary_of_last_focus_session()
     return _out(tools.call("summarize", {"scope": "all" if arg.lower() == "all" else "held"}))
 
 
@@ -92,9 +79,7 @@ def _slash_summary(arg: str):
 # passed as typed (e.g. "/profile Only outages are urgent." is saved word for word).
 SLASH_COMMANDS = {
     "/help": lambda arg: (render("chat/help.md", llm_ready=llm.is_configured()), []),
-    "/mode": _slash_mode,
-    "/status": _slash_mode,
-    "/focus": lambda arg: _slash_mode(arg) if arg.lower() in ("on", "off") else _usage(f"/focus {arg}".strip()),
+    "/status": lambda arg: _out(tools.call("get_status")),
     "/rules": lambda arg: _out(tools.call("list_rules")),
     "/rule": _slash_rule,
     "/profile": _slash_profile,
@@ -114,10 +99,9 @@ def _slash(text: str) -> tuple[str, list]:
 
 def _system_prompt() -> str:
     now = datetime.now().astimezone()
-    status = focus.status()
     return render("prompts/assistant.md", user_name=db.kv_get("my_display_name") or "the user",
                   now=now.strftime("%A %Y-%m-%d %H:%M"), today=now.date().isoformat(),
-                  timezone=now.strftime("%Z"), focus_on=status["on"])
+                  timezone=now.strftime("%Z"))
 
 
 def _history() -> list[dict]:

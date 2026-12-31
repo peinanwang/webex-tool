@@ -9,7 +9,6 @@ from shared import agent, config, db, llm, summary
 def fake_llm(tmp_db, monkeypatch):
     """Script the model's steps: each item is either text or (tool_name, args)."""
     monkeypatch.setattr(config, "OPENAI_API_KEY", "test-key")
-    monkeypatch.setattr(summary, "summarize_session_in_background", lambda session_id: None)
     script, seen = [], []
 
     def chat(system, messages, tools=None, model=None):
@@ -50,7 +49,7 @@ def test_step_cap(fake_llm, monkeypatch):
 def test_llm_down_suggests_slash_commands(fake_llm):
     script, _ = fake_llm
     script.append(llm.LLMUnavailable("timeout"))
-    assert "/focus on" in agent.reply("hello")[0]
+    assert "/rules" in agent.reply("hello")[0]
 
 
 def test_no_key_still_answers(tmp_db):
@@ -58,12 +57,8 @@ def test_no_key_still_answers(tmp_db):
 
 
 def test_slash_commands_need_no_llm(tmp_db, monkeypatch):
-    monkeypatch.setattr(summary, "summarize_session_in_background", lambda session_id: None)
-    assert "Focus is ON" in agent.reply("/focus on")[0]
-    assert "Focus is ON" in agent.reply("/status")[0]
+    assert "Today so far" in agent.reply("/status")[0]
     assert "rules yet" in agent.reply("/rules")[0]
-    assert "Focus is OFF" in agent.reply("/focus off")[0]
-    assert "Nothing to summarize" in agent.reply("/summary focus")[0]
     assert "Quick commands" in agent.reply("/help")[0]
     assert "/dance" in agent.reply("/dance")[0]
 
@@ -83,15 +78,13 @@ def test_history_comes_from_chat(fake_llm):
 
 @pytest.fixture
 def quiet(tmp_db, monkeypatch):
-    monkeypatch.setattr(summary, "summarize_session_in_background", lambda session_id: None)
+    monkeypatch.setattr(config, "OPENAI_API_KEY", "")
 
 
-def test_mode_command(quiet):
-    assert "Focus is OFF" in agent.reply("/mode")[0]
-    assert "Focus is ON" in agent.reply("/mode on")[0]
-    assert "Focus is ON" in agent.reply("/MODE")[0]          # command names ignore case
-    assert "Focus is OFF" in agent.reply("/mode off")[0]
-    assert "/help" in agent.reply("/mode sideways")[0]
+def test_status_command(quiet):
+    assert "Today so far" in agent.reply("/status")[0]
+    assert "Today so far" in agent.reply("/STATUS")[0]          # command names ignore case
+    assert "/help" in agent.reply("/mode on")[0]                # focus mode is gone (D-22)
 
 
 def test_watch_unwatch_and_topic(quiet):

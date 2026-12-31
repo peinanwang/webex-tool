@@ -26,8 +26,8 @@ mcp = MCPServer(
     "webex-focus",
     instructions=(
         "Webex Focus keeps the user's Webex quiet. A listener stores every message with a category: "
-        "high (important; the user is notified while focus mode is on), regular (held for the summary), "
-        "self (sent by the user). Use these tools to manage focus mode and rules, look up messages, give "
+        "high (a rule or an @mention sent a notification), regular (stored without a notification), "
+        "self (sent by the user). Use these tools to manage rules and auto-replies, look up messages, give "
         "triage feedback, and make summaries. Each result has `display` (ready-made text: show it as-is "
         "when it answers the question) and `data`. Dates and times are in the user's local time."
     ),

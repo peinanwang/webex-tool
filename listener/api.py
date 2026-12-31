@@ -35,12 +35,12 @@ def _run(name: str, **args) -> dict:
     return outcome
 
 
-# --- status & focus ---
+# --- status ---
 
 @router.get("/status")
 def get_status():
     return {
-        "focus": tools.focus_view(),
+        "today": tools.status_view(),
         "user": {"name": db.kv_get("my_display_name"), "email": db.kv_get("my_email")},
         "listener": {"mode": config.LISTENER_MODE, "poll_interval": config.POLL_INTERVAL,
                      "last_ok_at": poller.last_ok_at, "last_error": poller.last_error},
@@ -49,15 +49,6 @@ def get_status():
         "ai_triage": triage_ai.enabled(),
         "notify_channels": config.NOTIFY_CHANNELS,
     }
-
-
-class FocusBody(BaseModel):
-    on: bool
-
-
-@router.post("/focus")
-def set_focus(body: FocusBody):
-    return _run("set_focus_mode", on=body.on)["data"]
 
 
 # --- messages & triage ---
@@ -139,7 +130,7 @@ class AutoReplyBody(BaseModel):
     reply: str
     match_type: str = "direct_or_mention"
     value: str = ""
-    focus_only: bool = True
+    until: str = ""  # '18:00' or '2026-12-31T18:00'; '' = no end
 
 
 @router.get("/auto-replies")

@@ -75,3 +75,30 @@ def describe_period(start_dt: datetime, end_dt: datetime) -> str:
         day = start_dt.strftime("%a %b %d")
         return day if whole_day else f"{day}, {start_dt:%H:%M}–{end_dt:%H:%M}"
     return f"{start_dt:%a %b %d} – {last:%a %b %d}"
+
+
+def parse_until(text: str) -> str:
+    """An auto-reply end time, from the user's local time, as a Webex UTC string ('' = no end).
+
+    '18:00' → today at 18:00 (tomorrow if that has passed) · '2026-12-31' → the end of that day ·
+    '2026-12-31T18:00' → that time. Raises ValueError for anything else.
+    """
+    from datetime import datetime as _dt, timedelta as _td
+    text = (text or "").strip()
+    if not text:
+        return ""
+    now = _dt.now().astimezone()
+    try:
+        if len(text) <= 5 and ":" in text:
+            hour, minute = (int(x) for x in text.split(":"))
+            local = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            if local <= now:
+                local += _td(days=1)
+        elif len(text) == 10:
+            local = _dt.fromisoformat(text).replace(hour=23, minute=59).astimezone()
+        else:
+            local = _dt.fromisoformat(text).astimezone()
+    except ValueError:
+        raise ValueError("end times look like 18:00, 2026-12-31, or 2026-12-31T18:00") from None
+    return to_webex_utc(local)
+

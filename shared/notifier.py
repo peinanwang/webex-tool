@@ -1,4 +1,4 @@
-"""Alert A about a high-priority message (only called when focus mode is on).
+"""Alert A about a message a rule (or an @mention) says should notify (category 'high').
 
 NOTIFY_CHANNELS (in .env) lists where alerts go, e.g. `assistant_space,desktop`:
 - assistant_space  post in A's Webex Assistant space (the record; doesn't buzz, since it's sent as A)

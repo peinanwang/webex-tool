@@ -18,12 +18,13 @@ from typing import Callable, Literal
 
 from pydantic import ValidationError, create_model
 
-from shared import config, db, focus, profile_rules, summary, triage_ai
+from shared import config, db, llm, profile_rules, summary, triage_ai
 from shared.log import log
 from shared.notifier import message_card
 from shared.rules import describe, evaluate, keyword_terms
 from shared.templates import render
-from shared.timeutil import describe_period, now_webex_utc, parse_webex, period_bounds, short_local, to_webex_utc
+from shared.timeutil import (describe_period, now_webex_utc, parse_until, parse_webex, period_bounds, short_local,
+                             to_webex_utc)
 
 
 class ToolError(Exception):
@@ -110,7 +111,7 @@ def message_view(row: dict) -> dict:
             "sender_email": row.get("person_email") or "", "space": row.get("room_title") or "",
             "is_direct": row.get("room_type") == "direct", "text": row.get("text") or "",
             "category": row["category"], "reason": row["reason"], "decided_by": row["decided_by"],
-            "mentioned_me": bool(row["mentioned_me"]), "focus_on": bool(row["focus_on"]),
+            "mentioned_me": bool(row["mentioned_me"]), "source": row.get("source") or "live",
             "notified": bool(row.get("notified_at")), "feedback": row.get("feedback")}
 
 
@@ -121,46 +122,26 @@ def _period(start: str, end: str):
         raise ToolError("Dates must look like 2026-10-26 or 2026-10-26T14:00.") from None
 
 
-def focus_view() -> dict:
-    s = focus.status()
-    view = {"on": s["on"], "session_id": s["session_id"], "counts": s["counts"],
-            "since": short_local(s["since"]) if s["since"] else None, "since_utc": s["since"]}
-    if s["on"]:
-        minutes = int((parse_webex(now_webex_utc()) - parse_webex(s["since"])).total_seconds() // 60)
-        view["duration"] = f"{minutes // 60}h {minutes % 60}m" if minutes >= 60 else f"{minutes}m"
-    return view
+def status_view() -> dict:
+    """Today at a glance: how many messages notified / were stored, active rules and auto-replies."""
+    start_dt, end_dt = period_bounds(None, None)
+    counts = db.count_by_category(to_webex_utc(start_dt), to_webex_utc(end_dt))
+    now = now_webex_utc()
+    from shared.auto_reply import is_active
+    return {"notified": counts.get("high", 0), "stored": counts.get("regular", 0),
+            "rules": len(db.list_rules(enabled_only=True)),
+            "auto_replies": sum(1 for a in db.list_auto_replies() if is_active(a, now)),
+            "ai_ready": llm.is_configured(), "ai_triage": triage_ai.enabled()}
 
 
-# === Focus mode ===
-
-@tool
-def get_focus_status() -> dict:
-    """Is focus mode on, since when, and how many high/regular messages arrived this session.
-    Example: "Am I in focus mode?" or "How much have I missed?"."""
-    view = focus_view()
-    return result(render("chat/focus_status.md", **view), view)
-
+# === Status ===
 
 @tool
-def set_focus_mode(on: bool) -> dict:
-    """Turn focus mode on (high-priority messages notify me) or off (nothing notifies; a summary of
-    what I missed is posted automatically). Example: "focus on", "I'm done focusing" -> on=false."""
-    from shared import events
-    if on:
-        changed = focus.turn_on()["changed"]
-        view = focus_view()
-        events.publish("focus_changed", view)
-        return result(render("chat/focus_on.md", already=not changed, **view), view)
-    outcome = focus.turn_off()
-    session = outcome["session"]
-    if outcome["changed"]:
-        summary.summarize_session_in_background(session["id"])
-    view = focus_view()
-    events.publish("focus_changed", view)
-    values = {"already": not outcome["changed"],
-              "session_period": describe_period(parse_webex(session["started_at"]), parse_webex(session["ended_at"]))
-              if session else ""}
-    return result(render("chat/focus_off.md", **values), {**view, **values})
+def get_status() -> dict:
+    """Today at a glance: messages that notified me, messages stored without a notification, how many
+    rules and auto-replies are active. Example: "status", "how's today looking?"."""
+    view = status_view()
+    return result(render("chat/status.md", **view), view)
 
 
 # === Rules ===
@@ -217,14 +198,14 @@ def delete_rule(rule_id: int, confirm: bool = False) -> dict:
 
 @tool
 def test_rule(text: str, sender_email: str = "", space: str = "", mentioned: bool = False) -> dict:
-    """Dry run with my current rules (no AI): what category would a message like this get, and why?
+    """Dry run with my current rules (no AI): would a message like this notify me, and why?
     Nothing is stored. Example: "if carol@x.com says 'server down' in Team Chat, would I get pinged?"."""
     message = {"person_email": sender_email, "room_title": space, "room_id": "", "text": text,
                "mentioned_me": int(mentioned)}
     category, reason, decided_by = evaluate(message, db.list_rules(enabled_only=True))
     data = {"category": category, "reason": reason, "decided_by": decided_by,
             "ai_would_decide": decided_by == "default" and not mentioned and triage_ai.enabled(),
-            "focus_on": focus.is_on(), "text": text, "sender": sender_email, "space": space}
+            "text": text, "sender": sender_email, "space": space}
     return result(render("chat/rule_test.md", **data), data)
 
 
@@ -453,11 +434,14 @@ def unwatch(text: str) -> dict:
     return result(render("chat/watch_removed.md", rules=views), views)
 
 
-# === Auto-replies: answer people as me while I focus (no AI; see shared/auto_reply.py) ===
+# === Auto-replies: answer people as me, e.g. while I'm away (no AI; see shared/auto_reply.py) ===
 
 def auto_reply_view(ar: dict) -> dict:
+    from shared.auto_reply import is_active
+    until = ar.get("until") or ""
     return {"id": ar["id"], "match_type": ar["match_type"], "value": ar["value"], "reply": ar["reply"],
-            "focus_only": bool(ar["focus_only"]), "enabled": bool(ar["enabled"])}
+            "until": short_local(until) if until else "", "until_utc": until, "enabled": bool(ar["enabled"]),
+            "active": is_active(ar, now_webex_utc()), "ended": bool(until and until <= now_webex_utc())}
 
 
 def _auto_reply_or_error(auto_reply_id: int) -> dict:
@@ -477,13 +461,14 @@ def list_auto_replies() -> dict:
 
 @tool
 def add_auto_reply(reply: str, match_type: Literal["direct_or_mention", "sender", "space", "keyword"] = "direct_or_mention",
-                   value: str = "", focus_only: bool = True) -> dict:
+                   value: str = "", until: str = "") -> dict:
     """Automatically answer people as me. reply = the text to send. match_type: 'direct_or_mention'
     (1:1 messages and @mentions; no value), 'sender' (value = email; use find_contacts), 'space'
-    (value = space title), 'keyword' (value = words, comma-separated). focus_only: only while focus is on.
-    Example: "while I focus, tell people I'll answer after 3pm" -> add_auto_reply("I'll answer after 3pm")."""
+    (value = space title), 'keyword' (value = words, comma-separated). until: when it stops by itself,
+    '18:00' or '2026-12-31T18:00' ('' = no end). Example: "visiting a client until 6pm, tell people
+    I'll reply tonight" -> add_auto_reply(reply="Visiting a client, I'll reply tonight.", until="18:00")."""
     try:
-        ar = auto_reply_view(db.add_auto_reply(reply, match_type, value, focus_only))
+        ar = auto_reply_view(db.add_auto_reply(reply, match_type, value, parse_until(until)))
     except ValueError as exc:
         raise ToolError(str(exc)) from None
     preview = render("notify/auto_reply.md", reply=ar["reply"], sender="", first_name="", is_direct=True)

@@ -2,7 +2,7 @@
 
 import pytest
 
-from shared import db, focus, summary, tools
+from shared import db, summary, tools
 from tests.conftest import make_message
 
 TODAY = summary.to_webex_utc(summary.datetime.now().astimezone())
@@ -45,13 +45,11 @@ def test_pause_rule(tmp_db):
     assert "There's no rule #9" in tools.call("set_rule_enabled", {"rule_id": 9, "enabled": False})["error"]
 
 
-def test_focus_tools(tmp_db, no_background):
-    assert "Focus is ON" in tools.call("set_focus_mode", {"on": True})["display"]
-    assert focus.is_on()
-    assert "Focus is ON" in tools.call("get_focus_status")["display"]
-    assert "Focus is OFF" in tools.call("set_focus_mode", {"on": False})["display"]
-    assert "already off" in tools.call("set_focus_mode", {"on": False})["display"]
-
+def test_status_tool(tmp_db):
+    db.add_rule("high", "sender", "b@x.com")
+    db.add_auto_reply("Back at 3pm")
+    out = tools.call("get_status")
+    assert "notified" in out["display"] and out["data"]["rules"] == 1 and out["data"]["auto_replies"] == 1
 
 def test_test_rule(tmp_db):
     tools.call("add_rule", {"category": "high", "match_type": "keyword", "value": "urgent"})

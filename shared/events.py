@@ -1,6 +1,6 @@
 """In-process event bus for live UI updates (Server-Sent Events).
 
-When something changes (a message is stored, the assistant replies, focus turns on/off, a summary is
+When something changes (a message is stored, the assistant replies, a summary is
 made), the code calls publish(). Every open browser tab has an SSE connection (see listener/api.py)
 that subscribed a queue here, and receives the event.
 

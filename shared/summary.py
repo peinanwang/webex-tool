@@ -1,4 +1,4 @@
-"""Summaries of any period: on demand, when focus mode turns off, and at the end of the day.
+"""Summaries of any period, made when the user asks (by time, person, or space).
 
 How one is made:
 1. build_input(): the stored messages for the period, grouped by space, oldest first.
@@ -26,6 +26,7 @@ from shared.timeutil import (day_start, describe_period, parse_webex, short_loca
                              to_webex_utc)
 
 MAX_MESSAGES = 300   # older gateway models have smaller context windows
+# focus_session / end_of_day: kinds made by older versions (focus mode and the daily summary were removed).
 KIND_LABELS = {"on_demand": "Summary", "focus_session": "While you were focused", "end_of_day": "End of day"}
 
 SCHEMA = {
@@ -138,42 +139,3 @@ def summary_view(row: dict) -> dict:
 def summary_card(row: dict) -> dict:
     v = summary_view(row)
     return {"type": "summary", "id": v["id"], "kind_label": v["kind_label"], "period": v["period"]}
-
-
-# --- automatic triggers ---
-
-def summarize_session(session_id: int) -> dict | None:
-    """Focus mode turned off: summarize the regular messages from that session and post it."""
-    from shared.assistant_space import post  # imported here to keep module imports one-directional
-    session = db.get_focus_session(session_id)
-    if not session or not session["ended_at"]:
-        return None
-    row = generate(parse_webex(session["started_at"]), parse_webex(session["ended_at"]), "held", "focus_session")
-    db.set_session_summary(session_id, row["id"])
-    post(render("chat/focus_off_summary.md", summary=row["markdown"], summary_id=row["id"],
-                downloads=summary_view(row)["downloads"],
-                link=f"{config.UI_URL}/#/summaries?id={row['id']}"),
-         role="notice", cards=[summary_card(row)])
-    return row
-
-
-def summarize_session_in_background(session_id: int) -> None:
-    """Run summarize_session in a thread so the "focus is off" reply isn't held up by the LLM."""
-    def run():
-        try:
-            summarize_session(session_id)
-        except Exception as exc:
-            log(f"[error] focus-session summary failed: {exc}")
-    threading.Thread(target=run, daemon=True, name=f"session-summary-{session_id}").start()
-
-
-def end_of_day(day: date) -> dict:
-    """The daily summary: generate, "email" it (outbox), and post a copy in the Webex Assistant space."""
-    from shared import emailer
-    from shared.assistant_space import post
-    row = generate(day_start(day), day_start(day + timedelta(days=1)), config.EOD_SCOPE, "end_of_day")
-    where = emailer.send_summary(row)
-    post(render("chat/eod_posted.md", summary=row["markdown"], outbox_path=where, day=day.strftime("%a %b %d")),
-         role="notice", cards=[summary_card(row)])
-    db.kv_set("eod_last_date", day.isoformat())
-    return row

@@ -1,31 +1,9 @@
-"""Focus mode, and the pipeline's routing and "notify only when high and focus on" decision. Run: pytest"""
+"""The pipeline: routing, and "notify when a rule (or an @mention) says so" (D-21). Run: pytest"""
 
 import pytest
 
 from listener import pipeline
-from shared import db, focus
-
-
-def test_starts_off(tmp_db):
-    assert focus.status() == {"on": False, "session_id": None, "since": None, "counts": None}
-
-
-def test_on_then_off_records_a_session(tmp_db):
-    on = focus.turn_on()
-    assert on["changed"] and on["on"] and on["counts"]["high"] == 0
-    assert not focus.turn_on()["changed"]  # second "on" is harmless, same session
-    assert focus.status()["session_id"] == on["session_id"]
-
-    off = focus.turn_off()
-    assert off["changed"] and off["session"]["ended_at"] >= off["session"]["started_at"]
-    assert not focus.turn_off()["changed"]
-    assert not focus.is_on()
-
-
-def test_each_on_starts_a_new_session(tmp_db):
-    first = focus.turn_on()["session_id"]
-    focus.turn_off()
-    assert focus.turn_on()["session_id"] == first + 1
+from shared import db
 
 
 # --- pipeline: no Webex calls; the full message is passed in and alerts are captured ---
@@ -50,23 +28,17 @@ def _webex_msg(id, person_id="B", email="b@x.com", room="room-1", text="hi", men
             "mentionedPeople": list(mentions)}
 
 
-def test_high_message_notifies_only_when_focus_on(pipe):
+def test_notify_rule_notifies_right_away(pipe):
+    """Use case: "tell me when Bob writes" — no mode to turn on first."""
     alerts, _ = pipe
     assert pipeline.process_message("m1", _webex_msg("m1")) == "high"
-    assert alerts == []  # focus is off
-
-    focus.turn_on()
-    assert pipeline.process_message("m2", _webex_msg("m2")) == "high"
-    assert alerts == ["m2"]
-
-    rows = {r["id"]: r for r in db.query_messages()}
-    assert (rows["m1"]["focus_on"], rows["m2"]["focus_on"]) == (0, 1)
-    assert rows["m2"]["person_name"] == "Bob Chen"
+    assert alerts == ["m1"]
+    row = db.get_message("m1")
+    assert row["person_name"] == "Bob Chen" and row["source"] == "live"
 
 
 def test_mention_in_a_group_space_is_high(pipe):
     alerts, _ = pipe
-    focus.turn_on()
     msg = _webex_msg("m1", "C", "c@x.com", room="room-group", mentions=["A"])
     assert pipeline.process_message("m1", msg) == "high"
     assert db.get_message("m1")["reason"] == "default:mention"
@@ -75,7 +47,6 @@ def test_mention_in_a_group_space_is_high(pipe):
 
 def test_regular_and_self_never_notify(pipe):
     alerts, _ = pipe
-    focus.turn_on()
     assert pipeline.process_message("m1", _webex_msg("m1", "C", "c@x.com")) == "regular"
     assert pipeline.process_message("m2", _webex_msg("m2", "A", "a@x.com")) == "self"
     assert alerts == []

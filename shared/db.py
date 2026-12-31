@@ -43,11 +43,12 @@ CREATE TABLE IF NOT EXISTS messages (
     category     TEXT NOT NULL CHECK (category IN ('high', 'regular', 'self')),
     reason       TEXT NOT NULL,             -- e.g. 'rule#3 sender=b@...', 'default:mention', 'ai: ...'
     decided_by   TEXT NOT NULL CHECK (decided_by IN ('rule', 'default', 'ai', 'self')),
-    focus_on     INTEGER NOT NULL DEFAULT 0, -- was focus mode on when it arrived?
-    notified_at  TEXT,                      -- when A was notified (high + focus on only)
+    focus_on     INTEGER NOT NULL DEFAULT 0, -- legacy (focus mode was removed, D-22); always 0 now
+    notified_at  TEXT,                      -- when A was notified (category 'high' = a rule said notify)
     feedback     TEXT CHECK (feedback IN ('correct', 'should_be_high', 'should_be_regular')),
     feedback_at  TEXT,
-    logged_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    logged_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    source       TEXT NOT NULL DEFAULT 'live' -- 'live' (seen as it arrived) or 'fetched' (pulled on demand, D-23)
 );
 """
 
@@ -109,15 +110,16 @@ CREATE TABLE IF NOT EXISTS summaries (
 );
 
 -- Auto-replies A set up: when a message matches, the app answers it as A (see shared/auto_reply.py).
--- match_type 'direct_or_mention' = a 1:1 message or an @mention of A (the usual "I'm focusing" case).
+-- match_type 'direct_or_mention' = a 1:1 message or an @mention of A (the usual "I'm away" case).
 CREATE TABLE IF NOT EXISTS auto_replies (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     match_type TEXT NOT NULL CHECK (match_type IN ('direct_or_mention', 'sender', 'space', 'keyword')),
     value      TEXT NOT NULL DEFAULT '',
     reply      TEXT NOT NULL,
-    focus_only INTEGER NOT NULL DEFAULT 1,   -- 1 = only while focus mode is on
+    focus_only INTEGER NOT NULL DEFAULT 0,   -- legacy (focus mode was removed, D-22); ignored
     enabled    INTEGER NOT NULL DEFAULT 1,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    until      TEXT NOT NULL DEFAULT ''      -- Webex UTC time it stops by itself; '' = no end (D-22)
 );
 
 -- Every auto-reply sent: used for the cooldown (one per person per space every few hours).
@@ -174,6 +176,8 @@ ADDED_COLUMNS = [
     # source: '' = made by the user; 'profile' = proposed from the focus profile (replaced together).
     ("rules", "label", "TEXT NOT NULL DEFAULT ''"),
     ("rules", "source", "TEXT NOT NULL DEFAULT ''"),
+    ("messages", "source", "TEXT NOT NULL DEFAULT 'live'"),
+    ("auto_replies", "until", "TEXT NOT NULL DEFAULT ''"),
 ]
 
 
@@ -256,7 +260,7 @@ FEEDBACK_LABELS = ("correct", "should_be_high", "should_be_regular")
 
 MESSAGE_COLUMNS = (
     "id", "room_id", "room_title", "room_type", "person_id", "person_email", "person_name",
-    "text", "created", "mentioned_me", "category", "reason", "decided_by", "focus_on",
+    "text", "created", "mentioned_me", "category", "reason", "decided_by", "focus_on", "source",
 )
 
 
@@ -272,13 +276,20 @@ def delete_messages_before(created_utc: str) -> int:
         return conn.execute("DELETE FROM messages WHERE created < ?", (created_utc,)).rowcount
 
 
+def delete_fetched_before(logged_utc: str) -> int:
+    """Messages fetched on demand (source='fetched') expire FETCHED_TTL_HOURS after they were stored."""
+    cutoff = logged_utc.replace("T", " ")[:19]  # logged_at uses SQLite's 'YYYY-MM-DD HH:MM:SS' (UTC)
+    with connect() as conn:
+        return conn.execute("DELETE FROM messages WHERE source = 'fetched' AND logged_at < ?", (cutoff,)).rowcount
+
+
 def insert_message(row: dict) -> bool:
     """Store a message. Returns False if it was already stored (duplicate delivery)."""
     placeholders = ", ".join("?" for _ in MESSAGE_COLUMNS)
     with connect() as conn:
         cur = conn.execute(
             f"INSERT OR IGNORE INTO messages ({', '.join(MESSAGE_COLUMNS)}) VALUES ({placeholders})",
-            tuple(row.get(c) for c in MESSAGE_COLUMNS),
+            tuple(row.get(c, "live" if c == "source" else None) for c in MESSAGE_COLUMNS),
         )
     return cur.rowcount == 1
 
@@ -495,35 +506,6 @@ def delete_all_rules(restart_numbering: bool = False) -> None:
             conn.execute("DELETE FROM sqlite_sequence WHERE name = 'rules'")
 
 
-# --- focus sessions (state lives in kv; see shared/focus.py) ---
-
-def start_focus_session(started_at: str) -> int:
-    with connect() as conn:
-        return conn.execute("INSERT INTO focus_sessions (started_at) VALUES (?)", (started_at,)).lastrowid
-
-
-def end_focus_session(session_id: int, ended_at: str) -> None:
-    with connect() as conn:
-        conn.execute("UPDATE focus_sessions SET ended_at = ? WHERE id = ?", (ended_at, session_id))
-
-
-def get_focus_session(session_id: int) -> dict | None:
-    with connect() as conn:
-        row = conn.execute("SELECT * FROM focus_sessions WHERE id = ?", (session_id,)).fetchone()
-    return dict(row) if row else None
-
-
-def last_focus_session() -> dict | None:
-    with connect() as conn:
-        row = conn.execute("SELECT * FROM focus_sessions ORDER BY id DESC LIMIT 1").fetchone()
-    return dict(row) if row else None
-
-
-def set_session_summary(session_id: int, summary_id: int) -> None:
-    with connect() as conn:
-        conn.execute("UPDATE focus_sessions SET summary_id = ? WHERE id = ?", (summary_id, session_id))
-
-
 # --- our own posts ---
 
 def add_app_post(webex_message_id: str) -> None:
@@ -660,7 +642,7 @@ def get_auto_reply(auto_reply_id: int) -> dict | None:
     return dict(row) if row else None
 
 
-def add_auto_reply(reply: str, match_type: str = "direct_or_mention", value: str = "", focus_only: bool = True) -> dict:
+def add_auto_reply(reply: str, match_type: str = "direct_or_mention", value: str = "", until: str = "") -> dict:
     """Validate and store an auto-reply. Raises ValueError with a readable message on bad input."""
     reply, match_type, value = reply.strip(), match_type.strip().lower(), value.strip()
     if not reply:
@@ -676,8 +658,8 @@ def add_auto_reply(reply: str, match_type: str = "direct_or_mention", value: str
     if match_type == "sender" and "@" not in value:
         raise ValueError(f"a sender auto-reply needs an email address, got {value!r} (look it up with find_contacts)")
     with connect() as conn:
-        cur = conn.execute("INSERT INTO auto_replies (match_type, value, reply, focus_only) VALUES (?, ?, ?, ?)",
-                           (match_type, value, reply, int(focus_only)))
+        cur = conn.execute("INSERT INTO auto_replies (match_type, value, reply, until) VALUES (?, ?, ?, ?)",
+                           (match_type, value, reply, until or ""))
         return dict(conn.execute("SELECT * FROM auto_replies WHERE id = ?", (cur.lastrowid,)).fetchone())
 
 

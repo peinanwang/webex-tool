@@ -45,5 +45,5 @@ def test_only_files_inside_templates_are_editable():
 
 def test_rules_list_reads_like_english():
     out = templates.render("chat/rules_list.md", **templates.samples()["chat/rules_list.md"])
-    assert "messages from **bob@example.com** → 🔔 **High priority**" in out
+    assert "messages from **bob@example.com** → 🔔 **Notify**" in out
     assert "_(paused)_" in out

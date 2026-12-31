@@ -15,9 +15,7 @@ from shared import config, db, llm
 
 # (plain-English request, tools that must be called)
 CASES = [
-    ("am I in focus mode?", ["get_focus_status"]),
-    ("start focusing", ["set_focus_mode"]),
-    ("I'm done focusing", ["set_focus_mode"]),
+    ("how's today looking?", ["get_status"]),
     ("show my rules", ["list_rules"]),
     ("notify me when Bob writes", ["find_contacts", "add_rule"]),
     ("anything in Team Chat can wait", ["add_rule"]),

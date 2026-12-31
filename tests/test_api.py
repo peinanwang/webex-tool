@@ -11,7 +11,6 @@ from tests.conftest import make_message
 
 @pytest.fixture
 def client(tmp_db, monkeypatch):
-    monkeypatch.setattr(summary, "summarize_session_in_background", lambda session_id: None)
     replies = []
     monkeypatch.setattr(api.assistant, "start_reply", lambda text: replies.append(text))
     c = TestClient(app)  # used without `with`, so the lifespan (Webex login, polling) doesn't run
@@ -19,10 +18,9 @@ def client(tmp_db, monkeypatch):
     return c
 
 
-def test_status_and_focus(client):
-    assert client.get("/api/status").json()["focus"]["on"] is False
-    assert client.post("/api/focus", json={"on": True}).json()["on"] is True
-    assert client.get("/api/status").json()["focus"]["on"] is True
+def test_status(client):
+    today = client.get("/api/status").json()["today"]
+    assert today["notified"] == 0 and today["rules"] == 0
 
 
 def test_rules_crud_and_preview(client):

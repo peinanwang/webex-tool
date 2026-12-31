@@ -20,7 +20,7 @@ from listener import scheduler, webhook
 from listener.api import router as api_router
 from listener.pipeline import my_id, process_message
 from listener.poller import poll_forever
-from shared import config, focus, llm, triage_ai
+from shared import config, llm, triage_ai
 from shared.assistant_space import SpaceNotFound, find_space
 from shared.db import init_db
 from shared.log import log
@@ -62,7 +62,7 @@ async def lifespan(app: FastAPI):
         raise SystemExit(f"Unknown LISTENER_MODE {config.LISTENER_MODE!r}: use 'webhook' or 'polling'.")
 
     jobs = scheduler.start()
-    log(f"Focus mode: {'ON' if focus.is_on() else 'OFF'} · AI: "
+    log(f"Webex Assist · AI: "
         f"{config.LLM_MODEL if llm.is_configured() else 'not configured (slash commands only)'} · "
         f"AI triage: {'on' if triage_ai.enabled() else 'off'} · alerts: {','.join(config.NOTIFY_CHANNELS)}")
     log(f"UI: {config.UI_URL}" + ("" if config.UI_DIST_DIR.exists() else "  (not built yet: cd ui && npm run build)"))
@@ -73,13 +73,13 @@ async def lifespan(app: FastAPI):
         jobs.shutdown(wait=False)
 
 
-app = FastAPI(title="Webex Focus", lifespan=lifespan)
+app = FastAPI(title="Webex Assist", lifespan=lifespan)
 app.include_router(api_router)
 
 
 @app.get("/health")
 def health():
-    return {"ok": True, "mode": config.LISTENER_MODE, "focus": focus.is_on()}
+    return {"ok": True, "mode": config.LISTENER_MODE}
 
 
 @app.post("/webhook")

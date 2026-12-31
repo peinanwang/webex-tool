@@ -39,8 +39,8 @@ def test_keyword_is_case_insensitive_substring():
     assert evaluate(msg(text="URGENT: server down"), [URGENT]) == ("high", "rule#2 keyword=urgent", "rule")
 
 
-def test_high_beats_regular():
-    # B writes "urgent" in a regular space: missing it costs more than an extra ping.
+def test_person_beats_space_and_keyword():
+    # D-21: the most specific rule wins. B (a person rule) writes "urgent" in a muted space.
     m = msg(email="b@x.com", room="Random", text="urgent!!")
     assert evaluate(m, [REGULAR_RANDOM, B, URGENT]) == ("high", "rule#1 sender=b@x.com", "rule")
 
@@ -55,10 +55,10 @@ def test_rule_beats_mention_default():
     assert evaluate(m, [REGULAR_TEAM]) == ("regular", "rule#4 space=Team Chat", "rule")
 
 
-def test_explicit_mention_rule_keeps_mentions_loud():
-    # ...unless there's an explicit high-mention rule, which beats regular.
+def test_space_mute_beats_a_mention_rule():
+    # D-21: space (level 2) is more specific than @mention (level 4), so a muted space stays quiet.
     m = msg(room="Team Chat", mentioned=True)
-    assert evaluate(m, [REGULAR_TEAM, MENTION]) == ("high", "rule#5 mention", "rule")
+    assert evaluate(m, [REGULAR_TEAM, MENTION]) == ("regular", "rule#4 space=Team Chat", "rule")
 
 
 def test_disabled_rule_is_skipped():

@@ -7,7 +7,7 @@ Routing:
 - a message we posted ourselves (app_posts)       → skip
 - A typing in the Webex Assistant space           → the AI assistant (listener/assistant.py)
 - A's message anywhere else                       → store as 'self' (summaries show both sides)
-- everyone else                                   → triage → store → notify if high and focus is on
+- everyone else                                   → rules (D-21) → store → notify if the rules say so → auto-reply
 
 Triage order: rules → (no rule matched) @mention of A = high → AI triage (if on) → regular.
 
@@ -16,7 +16,7 @@ active spaces (a quick test without webhooks or polling).
 """
 
 from listener import assistant
-from shared import auto_reply, config, db, events, focus, notifier, triage_ai
+from shared import auto_reply, config, db, events, notifier, triage_ai
 from shared import webex_client as wx
 from shared.assistant_space import room_id as assistant_room_id
 from shared.log import log
@@ -63,7 +63,7 @@ def triage(row: dict) -> tuple[str, str, str]:
 
 
 def process_message(message_id: str, message: dict | None = None) -> str:
-    """Fetch (if needed), route, categorize, and store one message; notify A if it's high and focus is on.
+    """Fetch (if needed), route, decide (rules), and store one message; notify A if a rule (or the default) says so.
 
     Returns what happened, for logging and tests: 'duplicate', 'skipped:own-post',
     'assistant', 'skipped:assistant-space', 'self', 'high', or 'regular'.
@@ -102,8 +102,7 @@ def process_message(message_id: str, message: dict | None = None) -> str:
         "text": text,
         "created": msg["created"],
         "mentioned_me": int(mentioned_me),
-        # Recorded per message so the Triage tab and summaries can tell "missed during focus" apart.
-        "focus_on": int(focus.is_on()),
+        "focus_on": 0,  # legacy column (focus mode was removed, D-22)
     }
 
     if msg["personId"] == me:
@@ -115,11 +114,10 @@ def process_message(message_id: str, message: dict | None = None) -> str:
     if not db.insert_message(row):
         return "duplicate"  # another delivery of the same message won the race
 
-    should_notify = row["category"] == "high" and row["focus_on"]
-    quiet_note = "  [focus off: no ping]" if row["category"] == "high" and not should_notify else ""
+    should_notify = row["category"] == "high"
     preview = text if len(text) <= 60 else text[:57] + "..."
     log(f"[{row['category']}] {row['person_email'] or '?'} in {row['room_title'] or '?'}: {preview!r}"
-        f"  ({row['reason']}){quiet_note}")
+        f"  ({row['reason']})")
 
     if should_notify:
         delivered = notifier.notify(row)  # failures are logged inside; the message is stored either way

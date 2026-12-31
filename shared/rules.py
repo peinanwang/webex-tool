@@ -1,17 +1,18 @@
-"""Decide a message's category: high (notify A now) or regular (hold for the summary).
+"""Decide what to do with a message from someone else: notify, or just store it (D-21).
 
-Order (see CLAUDE.md "Triage semantics"):
+Rule actions (stored in the rules table's `category` column for compatibility with older databases):
+- 'high'    = **notify**: a desktop notification (and a note in the Webex Assistant space, if on)
+- 'regular' = **mute**:   no notification (the message is still stored, searchable, summarized)
+Auto-replies are decided separately (shared/auto_reply.py).
+
+Precedence (docs/rule-precedence.md): the most specific rule wins.
 1. Collect every enabled rule that matches.
-2. If any matched, the strongest category wins: high > regular.
-   Ties go to the oldest rule (lowest id), so the reason is stable.
-3. If none matched: @mention of A → high, otherwise → regular.
-   (Phase 10 adds AI triage between these two defaults; it lives in the pipeline, not here.)
+2. Keep only the matches at the most specific level: person (sender) > space > keyword > @mention.
+3. At that level, mute wins over notify. Ties go to the oldest rule (lowest id), so the reason is stable.
+4. If nothing matched: an @mention of the user → notify (default), otherwise → stored only.
+   (Optional AI live triage then judges only these unmatched messages; it lives in the pipeline.)
 
-Rules always beat the defaults. So a `regular` space rule silences @mentions in that space,
-unless there's an explicit `high mention` rule (scripts/seed_rules.py adds one).
-
-Keyword rules carry most of the work (AI triage is off by default, see D-18), so a keyword rule's value
-can list several alternatives, separated by commas or "|": "outage, 宕机, prod down" matches any of them.
+Keyword rules can list several alternatives, separated by commas or "|": "outage, 宕机, prod down".
 - Latin-script terms match whole words, with an optional plural: "outage" matches "Outages!" but
   "prod" does not match "product".
 - Other scripts (Chinese has no spaces between words) match as plain substrings.
@@ -22,7 +23,9 @@ This module is pure (no DB, no network) so it's easy to unit-test.
 
 import re
 
-PRECEDENCE = {"high": 2, "regular": 1}
+# Lower number = more specific = decides first. 'topic' is a legacy type judged by AI triage only.
+LEVEL = {"sender": 1, "space": 2, "keyword": 3, "mention": 4}
+NOTIFY, MUTE = "high", "regular"
 _SEPARATORS = re.compile(r"[,，、|]")
 
 
@@ -66,11 +69,17 @@ def describe(rule: dict) -> str:
 
 
 def evaluate(message: dict, rules: list[dict]) -> tuple[str, str, str]:
-    """Return (category, reason, decided_by) for one message. decided_by is 'rule' or 'default'."""
-    matched = [r for r in rules if r.get("enabled", 1) and rule_matches(r, message)]
+    """Return (category, reason, decided_by) for one message. decided_by is 'rule' or 'default'.
+
+    category 'high' = notify, 'regular' = no notification (muted by a rule, or simply stored).
+    """
+    matched = [r for r in rules if r.get("enabled", 1) and r["match_type"] in LEVEL and rule_matches(r, message)]
     if matched:
-        best = max(matched, key=lambda r: (PRECEDENCE[r["category"]], -r["id"]))
+        top = min(LEVEL[r["match_type"]] for r in matched)
+        at_top = sorted((r for r in matched if LEVEL[r["match_type"]] == top), key=lambda r: r["id"])
+        mutes = [r for r in at_top if r["category"] == MUTE]
+        best = mutes[0] if mutes else at_top[0]
         return best["category"], describe(best), "rule"
     if message.get("mentioned_me"):
-        return "high", "default:mention", "default"
-    return "regular", "default", "default"
+        return NOTIFY, "default:mention", "default"
+    return MUTE, "default", "default"
