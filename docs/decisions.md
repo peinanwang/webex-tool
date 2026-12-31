@@ -16,7 +16,6 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 - **Q6** Is polling at 2 s safe from HTTP 429 over a full day? *(2026-10-25)*
 - **Q7** May chat message content be sent to the approved LLM gateway, and under what conditions (data classes allowed, spaces excluded, redaction, logging, who reviews)? Applies to AI triage, summaries, and AI search alike. *(2026-12-30)*
 - **Q8** Are automated replies sent as a person (auto-replies, D-19) allowed by the organization's messaging policy? *(2026-12-30)*
-- **Q9** Webex Assist redefinition (see [discussion](discussions/2026-12-31-webex-assist-redefinition.md)), to confirm before building: (a) messages that match no rule are only stored, and an @mention notifies by default? (b) search lists matching messages locally by default and sends content to the AI only when the user asks for a written answer? (c) a "pending replies" list and privacy settings (excluded spaces, redaction, AI usage) in this version? (d) default limits: 20 AI calls per hour, 100 per day, at most 200 messages per request, 7 days back? (e) keep the "Webex Assistant" space in Webex, or chat only in the desktop app? *(2026-12-31)*
 - **Q10** Can the assistant open a web app registered as a Webex Embedded App (open it in our window, post a card with a button, add a space tab through an API, or make the Webex client open it)? Parked. *(2026-12-31)*
 
 ## Log
@@ -120,4 +119,16 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 **No focus mode and no "away" switch. Auto-replies can have an end time instead.** Example: "visiting a client until 6 pm: answer every 1:1 message and @mention with …" creates an auto-reply that stops by itself at 18:00. It can target one person, a space, a keyword, or all 1:1 messages and @mentions. Coming back is up to the user ("what happened in the last 3 hours?"); nothing is summarized automatically.
 *Why:* the user's real case is being away from Webex (client visit, offline event), not a focus switch. Webex has no message auto-reply (its Out of Office status comes from Outlook / Google automatic replies and is only displayed), and its status cannot be set through the API (People API status is read-only), so the app cannot change the Webex status.
 *Supersedes:* focus mode (Phase 3), the focus-off summary (Phase 7), and the "focus only" auto-reply condition in D-19.
+
+### D-23 · 2026-12-31 · Active
+**Webex Assist defaults (answers to Q9).**
+- **Search:** the AI turns the question into words (both languages); SQLite full-text search (FTS5) finds and ranks matches locally and lists them with links; message text goes to the AI only when the user asks for a written answer.
+- **History fetch:** messages fetched on demand from Webex are kept 1 day (`FETCHED_TTL_HOURS=24`); live messages 7 days (`RETENTION_DAYS=7`).
+- **Limits:** 20 AI calls per hour, 100 per day; at most 200 messages sent per request; 7 days back by default; a chat topic ends after 5 follow-ups or 30 minutes (a "New chat" starts one too).
+- **Privacy:** excluded spaces never go to the AI; emails, phone numbers and long numbers are redacted before sending; every AI answer says how many messages from which spaces were sent; AI usage is shown in the window.
+- **The "Webex Assistant" space** is an optional second chat window, **off by default** (`ASSISTANT_SPACE=on` turns it on). It works from Webex on a phone while the laptop app runs. When on, the app posts "online" / "offline" notes, answers `/ping`, and answers questions sent while it was offline, marked as late. Exception to D-20: what the app posts there (answers, summaries, alert notes) is stored by Webex like any Webex message.
+- **Window:** Chat (sidebar of chat topics, "New chat"), Summaries, Rules, Docs (user guide and use cases).
+- **Removed:** the 23:59 end-of-day summary. **Kept as is:** the MCP server (developer tool) and `mini/`.
+- **Name:** "Webex Assist" in the product; the repository keeps its name.
+*Supersedes:* Q9 (removed from open questions).
 
