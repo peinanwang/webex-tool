@@ -53,6 +53,8 @@ PORT = int(os.getenv("PORT", "8000"))
 # The "Webex Assistant" space: an optional second chat window inside Webex (works from Webex on a phone
 # while the laptop app runs). Off by default (D-23): what's posted there is stored by Webex.
 ASSISTANT_SPACE = _flag("ASSISTANT_SPACE", "off")
+# Set by the desktop app (a fresh random value each start): only its window may use the UI and API.
+APP_TOKEN = os.getenv("APP_TOKEN", "").strip()
 ASSISTANT_SPACE_TITLE = os.getenv("ASSISTANT_SPACE_TITLE", "").strip() or "Webex Assistant"
 ASSISTANT_NAME = os.getenv("ASSISTANT_NAME", "").strip() or "Webex Assistant"
 NOTIFY_CHANNELS = [c.strip() for c in os.getenv("NOTIFY_CHANNELS", "assistant_space,desktop").split(",") if c.strip()]

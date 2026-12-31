@@ -1,8 +1,8 @@
 {
-  "name": "webex-focus-desktop",
+  "name": "webex-assist-desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "Desktop app (prototype) for Webex Focus: runs the local server, shows the UI, native alerts, tray icon.",
+  "description": "Desktop app (prototype) for Webex Assist: runs the local server, shows the UI (desktop only), native alerts, tray icon.",
   "main": "main.js",
   "scripts": {
     "start": "electron ."

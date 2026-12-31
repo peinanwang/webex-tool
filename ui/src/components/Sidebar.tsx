@@ -2,18 +2,17 @@ import { copy } from "../copy";
 import { go, type Page } from "../router";
 
 const ITEMS: { page: Page; icon: string }[] = [
-  { page: "assistant", icon: "💬" },
-  { page: "triage", icon: "🗂️" },
-  { page: "rules", icon: "⚙️" },
+  { page: "chat", icon: "💬" },
   { page: "summaries", icon: "📄" },
-  { page: "templates", icon: "✏️" },
+  { page: "rules", icon: "⚙️" },
+  { page: "docs", icon: "📘" },
 ];
 
 export function Sidebar({ current }: { current: Page }) {
   return (
     <nav className="flex w-56 shrink-0 flex-col bg-side px-3 py-4 text-gray-300">
       <div className="mb-6 flex items-center gap-2 px-2 text-white">
-        <span className="text-xl">🎯</span>
+        <span className="text-xl">✨</span>
         <span className="font-semibold tracking-tight">{copy.appName}</span>
       </div>
       {ITEMS.map(({ page, icon }) => (

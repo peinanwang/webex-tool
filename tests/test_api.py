@@ -70,3 +70,34 @@ def test_templates_api(client):
     assert ok == {"ok": True, "output": "Hi Bob Chen"}
     bad = client.put("/api/templates/notify/desktop_title.txt", json={"text": "{{ sendr }}"})
     assert bad.status_code == 400 and "Did you mean" in bad.json()["detail"]
+
+
+def test_chat_topics_for_the_sidebar(client):
+    """Use case: the Chat sidebar lists past chats; "New chat" starts fresh and the old one stays readable."""
+    client.post("/api/chat", json={"text": "what happened today?"})
+    first = client.get("/api/topics").json()
+    assert first[0]["title"] == "what happened today?" and first[0]["current"]
+    new = client.post("/api/topics").json()
+    assert client.get("/api/chat").json() == []                                   # the new chat is empty
+    assert client.get(f"/api/chat?topic={first[0]['id']}").json()[0]["text"] == "what happened today?"
+    assert client.get("/api/topics").json()[0]["id"] == new["id"]
+
+
+def test_summary_with_filters(client):
+    """Use case: the Summaries page → "last 3 hours, only Bob"."""
+    s = client.post("/api/summaries", json={"hours": 3, "sender": "bob"}).json()
+    assert s["filters"] == {"sender": "bob"}
+
+
+def test_docs_pages(client):
+    assert "Notify" in client.get("/api/docs/rules").json()["markdown"]
+    assert client.get("/api/docs/nope").status_code == 404
+
+
+def test_desktop_only_lock(client, monkeypatch):
+    """Use case: the CEO's data stays in the desktop app; a browser on localhost gets a 403 page."""
+    from shared import config
+    monkeypatch.setattr(config, "APP_TOKEN", "secret")
+    assert client.get("/api/status").status_code == 403
+    assert client.get("/api/status", headers={"X-App-Token": "secret"}).status_code == 200
+    assert client.get("/health").status_code == 200

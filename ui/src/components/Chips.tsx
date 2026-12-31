@@ -1,23 +1,15 @@
-import type { Category, Message } from "../api";
+import type { Category } from "../api";
 import { copy } from "../copy";
 
-export function CategoryChip({ category }: { category: Category | string }) {
+// A message's outcome (Notify / Muted / You), or with `rule`, a rule's action (Notify / Mute).
+export function CategoryChip({ category, rule = false }: { category: Category | string; rule?: boolean }) {
   const style =
     category === "high" ? "bg-high-soft text-high ring-high/20"
       : category === "self" ? "bg-gray-100 text-gray-600 ring-gray-300/40"
         : "bg-accent-soft text-accent ring-accent/20";
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${style}`}>
-      {category === "high" && "🔔"}{copy.category[category as Category] ?? category}
-    </span>
-  );
-}
-
-export function DecidedByChip({ m }: { m: Pick<Message, "decided_by"> }) {
-  const ai = m.decided_by === "ai";
-  return (
-    <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${ai ? "bg-violet-100 text-violet-700" : "bg-gray-100 text-gray-500"}`}>
-      {copy.decidedBy[m.decided_by]}
+      {category === "high" ? "🔔 " : category === "regular" ? "🔕 " : ""}{(rule ? copy.categoryRule[category as "high" | "regular"] : copy.category[category as Category]) ?? category}
     </span>
   );
 }

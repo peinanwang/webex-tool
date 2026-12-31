@@ -1,23 +1,20 @@
 {
   "_comment": "Every label the desktop app shows. Edit freely; restart the app to see changes. {placeholders} are filled in by the app.",
-  "appName": "Webex Focus",
+  "appName": "Webex Assist",
   "tray": {
-    "tooltip": "Webex Focus — focus {state}",
-    "open": "Open Webex Focus",
-    "focusOn": "Focus mode",
+    "tooltip": "Webex Assist",
+    "open": "Open Webex Assist",
     "login": "Log in to Webex…",
     "openLog": "Show server log",
-    "quit": "Quit Webex Focus",
-    "stateOn": "on",
-    "stateOff": "off"
+    "quit": "Quit Webex Assist"
   },
   "problem": {
-    "title": "Webex Focus can't start",
+    "title": "Webex Assist can't start",
     "retry": "Try again",
     "login": "Log in to Webex",
     "logHeading": "Server log (last lines)",
     "uiNotBuilt": "The web page hasn't been built yet. In a terminal, from the project folder, run:\n\ncd ui && npm install && npm run build\n\nthen click “Try again”.",
-    "pythonMissing": "Python could not be started ({command}). Install Python 3.11+ and the project's packages (pip install -r requirements.txt), or set WEBEX_FOCUS_PYTHON to your Python, e.g. the project's .venv.",
+    "pythonMissing": "Python could not be started ({command}). Install Python 3.11+ and the project's packages (pip install -r requirements.txt), or set WEBEX_ASSIST_PYTHON to your Python, e.g. the project's .venv.",
     "notLoggedIn": "You're not logged in to Webex yet. Click “Log in to Webex” (your browser opens), then come back and click “Try again”.",
     "serverFailed": "The local server stopped or didn't start. The log below usually says why (a missing .env value, a package that isn't installed, or port {port} already in use)."
   }

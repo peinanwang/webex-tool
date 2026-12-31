@@ -13,7 +13,7 @@
 {% endif %}
 **What goes to the AI**
 - Only when you ask for a summary or a written answer, and only the matching messages (at most {{ max_messages }}).
-- Never sent: {% if excluded %}{{ excluded | join(", ") }}{% else %}_no excluded spaces_ (add one: `/exclude HR`){% endif %}
+- Never sent: {{ excluded | join(", ") if excluded else "_no excluded spaces_ (add one: `/exclude HR`)" }}
 - Emails, phone numbers and long numbers: {{ "hidden" if redact else "sent as they are" }}
 - Profile live triage: {{ "**on** (every incoming message no rule matched is read by the AI)" if ai_triage else "off" }}
 - AI requests: {{ usage.hour }}{% if usage.max_hour %}/{{ usage.max_hour }}{% endif %} this hour · {{ usage.day }}{% if usage.max_day %}/{{ usage.max_day }}{% endif %} today

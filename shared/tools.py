@@ -244,16 +244,21 @@ def find_spaces(query: str = "") -> dict:
 
 # === Messages & triage ===
 
+def _fetch_older_if_needed(start_utc: str, sender: str, space: str) -> dict | None:
+    """If the period starts before the app started listening, fetch the missing part from Webex (D-23)."""
+    started = db.kv_get("poll_started_at") or ""
+    if not started or start_utc >= started:
+        return None
+    from shared import history
+    return history.ensure(start_utc, space=space, sender=sender)
+
+
 def _search(words: str, sender: str, space: str, hours: float, start: str, end: str, limit: int,
             fetch_older: bool) -> dict:
     """Shared by search_messages and answer_from_messages: fetch older history if needed, then search."""
     start_dt, end_dt = _recent_period(start, end, hours)
     start_utc, end_utc = to_webex_utc(start_dt), to_webex_utc(end_dt)
-    fetched = None
-    started = db.kv_get("poll_started_at") or ""
-    if fetch_older and started and start_utc < started:
-        from shared import history
-        fetched = history.ensure(start_utc, space=space, sender=sender)
+    fetched = _fetch_older_if_needed(start_utc, sender, space) if fetch_older else None
     found = search.find(words, start_utc, end_utc, sender=sender, space=space, limit=limit)
     return {"period": describe_period(start_dt, end_dt), "found": found, "fetched": fetched}
 
@@ -382,6 +387,7 @@ def summarize(hours: float = 0, start: str = "", end: str = "", sender: str = ""
     Examples: "what happened in the last 3 hours?" -> summarize(hours=3); "what did the Tax App space
     talk about this week?" -> summarize(space="Tax App"); "what did Bob say?" -> summarize(sender="Bob")."""
     start_dt, end_dt = _recent_period(start, end, hours)
+    _fetch_older_if_needed(to_webex_utc(start_dt), sender, space)
     row = summary.generate(start_dt, end_dt, scope, "on_demand", sender, space)
     view = summary.summary_view(row)
     return result(render("chat/summary_ready.md", summary=row["markdown"], downloads=view["downloads"]),

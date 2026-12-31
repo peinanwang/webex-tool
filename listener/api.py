@@ -48,6 +48,7 @@ def get_status():
         "llm": {"configured": llm.is_configured(), "model": config.LLM_MODEL},
         "ai_triage": triage_ai.enabled(),
         "notify_channels": config.NOTIFY_CHANNELS,
+        "privacy": tools.privacy_view(),   # excluded spaces, redaction, AI usage vs. limits
     }
 
 
@@ -198,8 +199,25 @@ def put_profile(body: ProfileBody):
 # --- chat ---
 
 @router.get("/chat")
-def get_chat(limit: int = 200, before: int | None = None):
-    return [chat_view(r) for r in db.list_chat(limit=min(limit, 500), before_id=before)]
+def get_chat(limit: int = 200, before: int | None = None, topic: int | None = None):
+    """Chat turns: one topic's (the sidebar's past chats) or, without `topic`, the current one."""
+    topic_id = topic or db.current_topic_id()
+    if not topic_id:
+        return []
+    return [chat_view(r) for r in db.list_chat(limit=min(limit, 500), before_id=before, topic_id=topic_id)]
+
+
+@router.get("/topics")
+def get_topics():
+    """Past chats for the sidebar, newest first."""
+    current = db.current_topic_id()
+    return [{**t, "current": t["id"] == current} for t in db.list_topics() if t["turns"] or t["id"] == current]
+
+
+@router.post("/topics")
+def new_topic():
+    """The "New chat" button: the AI forgets the earlier turns."""
+    return topics.start_new()
 
 
 class ChatBody(BaseModel):
@@ -255,14 +273,30 @@ def download_summary(summary_id: int, format: str = "txt"):
 
 
 class SummaryBody(BaseModel):
+    hours: float = 0       # the last N hours (wins over start/end)
     start: str = ""
     end: str = ""
-    scope: str = "held"
+    sender: str = ""
+    space: str = ""
+    scope: str = "all"
 
 
 @router.post("/summaries")
 def create_summary(body: SummaryBody):
-    return _run("summarize", start=body.start, end=body.end, scope=body.scope)["data"]
+    return _run("summarize", **body.model_dump())["data"]
+
+
+# --- docs (the Docs tab: the user guide and the use cases, rendered from Markdown) ---
+
+DOC_PAGES = {"guide": "USER_GUIDE.md", "use-cases": "USE_CASES.md", "rules": "rule-precedence.md"}
+
+
+@router.get("/docs/{name}")
+def get_doc(name: str):
+    if name not in DOC_PAGES:
+        raise HTTPException(status_code=404, detail="No such page.")
+    path = config.PROJECT_ROOT / "docs" / DOC_PAGES[name]
+    return {"name": name, "markdown": path.read_text(encoding="utf-8") if path.exists() else ""}
 
 
 @router.post("/summaries/{summary_id}/regenerate")

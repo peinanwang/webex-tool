@@ -2,7 +2,6 @@ import { useState } from "react";
 import { api, type Card } from "../api";
 import { go } from "../router";
 import { CategoryChip, Toggle } from "./Chips";
-import { FeedbackButtons } from "./Feedback";
 
 // Rich widgets under assistant replies (from tool results). In Webex, the same reply is plain text.
 export function ChatCard({ card }: { card: Card }) {
@@ -22,7 +21,7 @@ function RuleCard({ card }: { card: Card }) {
     <div className={`${shell} flex items-center gap-3`}>
       <span className="font-mono text-xs text-muted">#{String(card.id)}</span>
       <span className="flex-1">{String(card.label).replace(/^rule#\d+ /, "")}</span>
-      <CategoryChip category={String(card.category)} />
+      <CategoryChip category={String(card.category)} rule />
       <Toggle on={enabled} label="Rule on/off" onChange={async (v) => { await api.setRuleEnabled(Number(card.id), v); setEnabled(v); }} />
       <button className="text-xs text-muted hover:text-red-600" onClick={async () => {
         if (confirm("Delete this rule?")) { await api.deleteRule(Number(card.id)); setGone(true); }
@@ -32,7 +31,7 @@ function RuleCard({ card }: { card: Card }) {
 }
 
 function MessageCard({ card }: { card: Card }) {
-  const [state, setState] = useState(card);
+  const state = card;
   return (
     <div className={shell}>
       <div className="flex items-center gap-2 text-xs text-muted">
@@ -43,11 +42,7 @@ function MessageCard({ card }: { card: Card }) {
         <CategoryChip category={String(state.category)} />
       </div>
       <div className="mt-1 line-clamp-3 whitespace-pre-wrap">{String(state.text)}</div>
-      <div className="mt-1.5 flex items-center justify-between gap-2">
-        <span className="text-xs text-muted">why: {String(state.reason)}</span>
-        <FeedbackButtons m={{ id: String(state.id), category: state.category as "high", feedback: state.feedback as null }}
-          onDone={(u) => setState({ ...state, feedback: u.feedback })} />
-      </div>
+      <div className="mt-1.5 text-xs text-muted">why: {String(state.reason)}{state.source === "fetched" ? " · fetched from Webex" : ""}</div>
     </div>
   );
 }

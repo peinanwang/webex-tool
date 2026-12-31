@@ -1,4 +1,4 @@
-// Webex Focus — desktop app (prototype).
+// Webex Assist — desktop app (prototype).
 //
 // What Electron is: a desktop app made from a web page (Chromium) plus a Node.js "main process" that
 // can do desktop things (windows, tray icon, notifications, starting other programs).
@@ -18,8 +18,9 @@
 //
 // All labels come from copy.json (no user-facing text in code).
 
-const { app, BrowserWindow, Menu, Notification, Tray, nativeImage, shell } = require("electron");
+const { app, BrowserWindow, Menu, Notification, Tray, nativeImage, session, shell } = require("electron");
 const { spawn } = require("child_process");
+const crypto = require("crypto");
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
@@ -29,21 +30,24 @@ const ROOT = path.resolve(__dirname, ".."); // the project folder (Python app, u
 const PORT = Number(process.env.PORT || 8000);
 // 127.0.0.1, not "localhost": the server listens on IPv4, and Node may resolve localhost to IPv6 first.
 const BASE = `http://127.0.0.1:${PORT}`;
-const ACTION = "http://webex-focus.action/"; // fake links on the problem page (retry / login)
+const ACTION = "http://webex-assist.action/"; // fake links on the problem page (retry / login)
+// Desktop-only lock (D-20): a fresh secret each start. The Python server we start requires it on every
+// request, and we add it to every request this app makes, so a web browser on localhost gets "403".
+const APP_TOKEN = crypto.randomBytes(24).toString("hex");
+const TOKEN_HEADER = { "X-App-Token": APP_TOKEN };
 
 let win = null;
 let tray = null;
 let server = null; // the Python child process, if we started it
 let serverLog = []; // last lines of its output, shown when something goes wrong
 let quitting = false;
-let focusOn = false;
 
 const fill = (text, values = {}) => text.replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m));
 
 // ---------- the Python server ----------
 
 function pythonCommand() {
-  if (process.env.WEBEX_FOCUS_PYTHON) return process.env.WEBEX_FOCUS_PYTHON;
+  if (process.env.WEBEX_ASSIST_PYTHON) return process.env.WEBEX_ASSIST_PYTHON;
   const venv = process.platform === "win32"
     ? path.join(ROOT, ".venv", "Scripts", "python.exe")
     : path.join(ROOT, ".venv", "bin", "python");
@@ -77,7 +81,7 @@ function runPython(args, extraEnv = {}) {
 function startServer() {
   serverLog = [];
   return new Promise((resolve) => {
-    server = runPython(["-m", "listener"], { DESKTOP_NOTIFIER: "electron", PORT: String(PORT) });
+    server = runPython(["-m", "listener"], { DESKTOP_NOTIFIER: "electron", PORT: String(PORT), APP_TOKEN });
     server.on("error", () => { server = null; resolve("pythonMissing"); }); // e.g. python not found
     server.on("exit", () => {
       server = null;
@@ -104,7 +108,7 @@ function getJson(urlPath, method = "GET", body = null) {
     const req = http.request(`${BASE}${urlPath}`, {
       method,
       timeout: 3000,
-      headers: data ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data) } : {},
+      headers: { ...TOKEN_HEADER, ...(data ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data) } : {}) },
     }, (res) => {
       let text = "";
       res.on("data", (c) => (text += c));
@@ -124,7 +128,6 @@ async function waitUntilHealthy(ms) {
     const health = await getJson("/health");
     if (health && health.ok) {
       healthyOnce = true;
-      focusOn = !!health.focus;
       return true;
     }
     await new Promise((r) => setTimeout(r, 500));
@@ -138,7 +141,7 @@ async function waitUntilHealthy(ms) {
 // "event: <type>" / "data: <json>" lines separated by a blank line.
 function listenForEvents() {
   const retry = () => setTimeout(listenForEvents, 3000);
-  const req = http.get(`${BASE}/api/events`, (res) => {
+  const req = http.get(`${BASE}/api/events`, { headers: TOKEN_HEADER }, (res) => {
     let buffer = "";
     res.setEncoding("utf8");
     res.on("data", (chunk) => {
@@ -164,7 +167,6 @@ function handleEvent(block) {
   let payload = {};
   try { payload = data ? JSON.parse(data) : {}; } catch (e) { return; }
   if (type === "desktop_alert") showAlert(payload);
-  if (type === "focus_changed") { focusOn = !!payload.on; updateTray(); }
 }
 
 function showAlert({ title, body, url }) {
@@ -177,7 +179,7 @@ function showAlert({ title, body, url }) {
 
 // ---------- window ----------
 
-// Links from the server look like http://localhost:8000/#/triage?msg=…; keep only the #/… part.
+// Links from the server look like http://localhost:8000/#/summaries?id=3; keep only the #/… part.
 function pageUrl(url) {
   const hash = url && url.includes("#") ? url.slice(url.indexOf("#")) : "";
   return `${BASE}/${hash}`;
@@ -243,18 +245,9 @@ function trayIcon() {
 function updateTray() {
   if (!tray) return;
   const t = copy.tray;
-  tray.setToolTip(fill(t.tooltip, { state: focusOn ? t.stateOn : t.stateOff }));
+  tray.setToolTip(t.tooltip);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: t.open, click: () => openWindow() },
-    { type: "separator" },
-    {
-      label: t.focusOn, type: "checkbox", checked: focusOn,
-      click: async (item) => {
-        const result = await getJson("/api/focus", "POST", { on: item.checked });
-        if (result) focusOn = item.checked; // the focus_changed event also arrives and updates us
-        updateTray();
-      },
-    },
     { type: "separator" },
     { label: t.login, click: () => onAction("login") },
     { label: t.openLog, click: () => shell.openPath(logFile()) },
@@ -297,6 +290,11 @@ if (!app.requestSingleInstanceLock()) {
   app.on("second-instance", () => openWindow());
   app.whenReady().then(() => {
     app.setName(copy.appName);
+    // Every request the window makes to our server carries the secret (pages, API calls, SSE, downloads).
+    session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
+      if (details.url.startsWith(BASE)) details.requestHeaders["X-App-Token"] = APP_TOKEN;
+      callback({ requestHeaders: details.requestHeaders });
+    });
     if (process.platform === "darwin" && app.dock) app.dock.setIcon(path.join(__dirname, "assets", "icon.png"));
     tray = new Tray(trayIcon());
     tray.on("click", () => openWindow()); // Windows: click the tray icon to open

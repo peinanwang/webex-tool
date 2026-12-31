@@ -13,7 +13,7 @@ import asyncio
 import json
 from contextlib import asynccontextmanager
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 
 from listener import scheduler, webhook
@@ -85,6 +85,19 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Webex Assist", lifespan=lifespan)
 app.include_router(api_router)
+
+# Desktop-only lock (D-20/D-23). The Electron app starts us with a random APP_TOKEN and adds it as a
+# header to every request its window makes, so a normal browser opening http://localhost:8000 gets
+# "403". Without APP_TOKEN (python -m listener in a terminal, tests) nothing is locked.
+OPEN_PATHS = ("/health", "/webhook")
+
+
+@app.middleware("http")
+async def desktop_only(request: Request, call_next):
+    if config.APP_TOKEN and not request.url.path.startswith(OPEN_PATHS):
+        if request.headers.get("x-app-token") != config.APP_TOKEN:
+            return Response(render("ui/locked.html"), status_code=403, media_type="text/html")
+    return await call_next(request)
 
 
 @app.get("/health")

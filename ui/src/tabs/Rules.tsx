@@ -36,7 +36,7 @@ export function RulesTab() {
               <span className="w-8 font-mono text-xs text-muted">#{r.id}</span>
               <span className="flex-1 text-sm">{ruleText(r)}</span>
               <span className="text-muted">→</span>
-              <CategoryChip category={r.category} />
+              <CategoryChip category={r.category} rule />
               <Toggle on={r.enabled} label="Rule on/off" onChange={async (v) => { await api.setRuleEnabled(r.id, v); load(); }} />
               <button className="text-sm text-muted hover:text-red-600" title="Delete"
                 onClick={async () => { if (confirm(copy.rules.deleteConfirm)) { await api.deleteRule(r.id); load(); } }}>🗑</button>
@@ -82,7 +82,7 @@ function NewRule({ initial, onSaved }: { initial: Record<string, string>; onSave
       <h2 className="mb-3 font-semibold">{copy.rules.add}</h2>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <select className={input} value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="high">🔔 High priority</option><option value="regular">Regular</option>
+          <option value="high">🔔 Notify me</option><option value="regular">🔕 Mute (store quietly)</option>
         </select>
         <span className="text-muted">{copy.rules.when}</span>
         <select className={input} value={matchType} onChange={(e) => setMatchType(e.target.value)}>
@@ -150,7 +150,7 @@ function TryIt() {
           <CategoryChip category={res.category} />
           <span>because <b>{res.decided_by === "rule" ? res.reason : res.reason === "default:mention" ? "you're @mentioned" : "no rule matches"}</b></span>
           {res.ai_would_decide && <span className="text-violet-700">· for a real message, the AI would decide</span>}
-          {res.category === "high" && !res.focus_on && <span className="text-muted">· focus is off, so no ping right now</span>}
+          <span className="text-muted">· {res.category === "high" ? copy.rules.testWouldNotify : copy.rules.testMuted}</span>
         </div>
       )}
     </section>
@@ -213,7 +213,7 @@ const AUTO_TYPES = ["direct_or_mention", "sender", "space", "keyword"] as const;
 function AutoReplies() {
   const [items, setItems] = useState<AutoReply[]>([]);
   const [hours, setHours] = useState(4);
-  const [form, setForm] = useState({ reply: "", match_type: "direct_or_mention", value: "", focus_only: true });
+  const [form, setForm] = useState({ reply: "", match_type: "direct_or_mention", value: "", until: "" });
   const [error, setError] = useState<string | null>(null);
   const t = copy.autoReplies;
   const load = () => api.autoReplies().then((d) => { setItems(d.auto_replies); setHours(d.cooldown_hours); }).catch((e) => setError(e.message));
@@ -228,7 +228,7 @@ function AutoReplies() {
           <span className="w-8 font-mono text-xs text-muted">#{a.id}</span>
           <span className="flex-1">
             {t.types[a.match_type as keyof typeof t.types]}{a.value && <> <b>{a.value}</b></>}
-            <span className="text-muted"> · {a.focus_only ? t.whileFocus : t.always}</span>
+            <span className={a.ended ? "text-red-600" : "text-muted"}> · {a.until ? `${t.untilLabel} ${a.until}${a.ended ? ` (${t.ended})` : ""}` : t.noEnd}</span>
             <div className="text-muted">🤖 “{a.reply}”</div>
           </span>
           <Toggle on={a.enabled} label="Auto-reply on/off" onChange={async (v) => { await api.setAutoReplyEnabled(a.id, v); load(); }} />
@@ -248,10 +248,13 @@ function AutoReplies() {
         <label className="flex items-center gap-2">{t.reply}
           <input className="flex-1 rounded border border-line px-2 py-1" placeholder={t.replyPlaceholder} value={form.reply} onChange={(e) => setForm({ ...form, reply: e.target.value })} />
         </label>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={form.focus_only} onChange={(e) => setForm({ ...form, focus_only: e.target.checked })} />{t.focusOnly}</label>
+        <label className="flex items-center gap-2">{t.until}
+          <input className="w-44 rounded border border-line px-2 py-1" placeholder="18:00" value={form.until} onChange={(e) => setForm({ ...form, until: e.target.value })} />
+          <span className="text-xs text-muted">{t.untilHint}</span>
+        </label>
         <div>
           <Button kind="primary" onClick={async () => {
-            try { await api.addAutoReply(form); setForm({ ...form, reply: "", value: "" }); setError(null); load(); } catch (e) { setError((e as Error).message); }
+            try { await api.addAutoReply(form); setForm({ ...form, reply: "", value: "", until: "" }); setError(null); load(); } catch (e) { setError((e as Error).message); }
           }}>{t.add}</Button>
         </div>
         <ErrorNote error={error} />

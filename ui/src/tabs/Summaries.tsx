@@ -9,13 +9,14 @@ import { useEvents } from "../useEvents";
 const KIND_STYLE: Record<string, string> = {
   end_of_day: "bg-indigo-100 text-indigo-700", focus_session: "bg-ok-soft text-ok", on_demand: "bg-gray-100 text-gray-600",
 };
+type Form = { open: boolean; period: string; start: string; end: string; sender: string; space: string; scope: string };
 
 export function SummariesTab({ selectedId }: { selectedId?: number }) {
   const [kind, setKind] = useState("");
   const [list, setList] = useState<Summary[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState<{ open: boolean; start: string; end: string; scope: string }>({ open: false, start: localDate(), end: localDate(), scope: "held" });
+  const [form, setForm] = useState<Form>({ open: false, period: "3", start: localDate(), end: localDate(), sender: "", space: "", scope: "all" });
   const [copied, setCopied] = useState(false);
 
   const load = () => api.summaries(kind).then(setList).catch((e) => setError(e.message));
@@ -39,15 +40,24 @@ export function SummariesTab({ selectedId }: { selectedId?: number }) {
 
       {form.open && (
         <div className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-6 py-3 text-sm">
-          From <input type="date" className="rounded-lg border border-line px-2 py-1" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
-          to <input type="date" className="rounded-lg border border-line px-2 py-1" value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} />
+          <select className="rounded-lg border border-line px-2 py-1" value={form.period} onChange={(e) => setForm({ ...form, period: e.target.value })}>
+            {Object.entries(copy.summaries.periods).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+          {form.period === "custom" && <>
+            {copy.summaries.from} <input type="date" className="rounded-lg border border-line px-2 py-1" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
+            {copy.summaries.to} <input type="date" className="rounded-lg border border-line px-2 py-1" value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} />
+          </>}
+          <input className="w-40 rounded-lg border border-line px-2 py-1" placeholder={copy.summaries.person} value={form.sender} onChange={(e) => setForm({ ...form, sender: e.target.value })} />
+          <input className="w-40 rounded-lg border border-line px-2 py-1" placeholder={copy.summaries.space} value={form.space} onChange={(e) => setForm({ ...form, space: e.target.value })} />
           <select className="rounded-lg border border-line px-2 py-1" value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })}>
             <option value="held">{copy.summaries.held}</option><option value="all">{copy.summaries.all}</option>
           </select>
           <Button kind="primary" disabled={!!busy} onClick={() => act("create", async () => {
-            // A single day "until now" for today; whole days otherwise.
-            const today = localDate();
-            const s = await api.createSummary({ start: form.start, end: form.end === today && form.start === today ? "" : form.end, scope: form.scope });
+            const filters = { sender: form.sender, space: form.space, scope: form.scope };
+            const s = form.period === "custom"
+              // A single day "until now" for today; whole days otherwise.
+              ? await api.createSummary({ ...filters, start: form.start, end: form.end === localDate() && form.start === localDate() ? "" : form.end })
+              : await api.createSummary({ ...filters, hours: Number(form.period) || 0 });
             setForm({ ...form, open: false });
             go("summaries", { id: String(s.id) });
           })}>{busy === "create" ? copy.summaries.creating : copy.summaries.create}</Button>
@@ -63,7 +73,9 @@ export function SummariesTab({ selectedId }: { selectedId?: number }) {
               className={`block w-full border-b border-line px-4 py-3 text-left ${current?.id === s.id ? "bg-accent-soft/60" : "hover:bg-gray-50"}`}>
               <div className="flex items-center gap-2">
                 <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${KIND_STYLE[s.kind]}`}>{s.kind_label}</span>
-                {s.scope === "all" && <span className="text-[11px] text-muted">everything</span>}
+                {s.scope === "held" && <span className="text-[11px] text-muted">quiet only</span>}
+                {s.filters?.sender && <span className="text-[11px] text-muted">👤 {s.filters.sender}</span>}
+                {s.filters?.space && <span className="text-[11px] text-muted"># {s.filters.space}</span>}
                 <span className="flex-1" />
                 {s.delivered_at && <span title={s.delivered_to ?? ""}>✉️</span>}
               </div>
