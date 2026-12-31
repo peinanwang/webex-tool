@@ -92,7 +92,16 @@ CREATE TABLE IF NOT EXISTS chat_messages (
     source           TEXT NOT NULL CHECK (source IN ('webex', 'ui', 'system')),
     webex_message_id TEXT,
     cards_json       TEXT,                  -- structured tool results the UI renders as cards
-    created_at       TEXT NOT NULL
+    created_at       TEXT NOT NULL,
+    topic_id         INTEGER                -- chat topic (D-23): what the AI remembers, the sidebar groups
+);
+
+-- Chat topics: a "New chat", or a new one after TOPIC_MAX_TURNS follow-ups / TOPIC_MAX_MINUTES.
+CREATE TABLE IF NOT EXISTS chat_topics (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    title      TEXT NOT NULL DEFAULT '',     -- the first question, shortened
+    started_at TEXT NOT NULL,
+    ai_turns   INTEGER NOT NULL DEFAULT 0     -- questions answered by the AI in this topic
 );
 
 -- Saved summaries. data_json = what the AI returned; markdown = after the template.
@@ -180,6 +189,7 @@ ADDED_COLUMNS = [
     ("messages", "source", "TEXT NOT NULL DEFAULT 'live'"),
     ("auto_replies", "until", "TEXT NOT NULL DEFAULT ''"),
     ("summaries", "filters", "TEXT NOT NULL DEFAULT ''"),
+    ("chat_messages", "topic_id", "INTEGER"),
 ]
 
 
@@ -378,6 +388,18 @@ def query_messages_any(terms: list[str], start_utc: str | None = None, end_utc: 
         return [dict(r) for r in conn.execute(sql, params + [limit])]
 
 
+def pending_replies(start_utc: str, limit: int = 30) -> list[dict]:
+    """1:1 messages and @mentions from others that A hasn't answered: no message from A in the same space
+    after it. Auto-replies (🤖) and A's own messages don't count as answers or as questions."""
+    with connect() as conn:
+        return [dict(r) for r in conn.execute(
+            "SELECT * FROM messages m WHERE m.category != 'self' AND m.created >= ? "
+            "AND (m.room_type = 'direct' OR m.mentioned_me = 1) AND m.text NOT LIKE '🤖%' "
+            "AND NOT EXISTS (SELECT 1 FROM messages s WHERE s.room_id = m.room_id AND s.category = 'self' "
+            "                AND s.created > m.created AND s.text NOT LIKE '🤖%') "
+            "ORDER BY m.created DESC LIMIT ?", (start_utc, limit))]
+
+
 def count_by_category(start_utc: str, end_utc: str) -> dict[str, int]:
     with connect() as conn:
         rows = conn.execute(
@@ -548,10 +570,47 @@ def add_chat(role: str, text: str, source: str, webex_message_id: str | None = N
              cards: list | None = None) -> dict:
     with connect() as conn:
         cur = conn.execute(
-            "INSERT INTO chat_messages (role, text, source, webex_message_id, cards_json, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (role, text, source, webex_message_id, json.dumps(cards or [], default=str), now_webex_utc()))
+            "INSERT INTO chat_messages (role, text, source, webex_message_id, cards_json, created_at, topic_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (role, text, source, webex_message_id, json.dumps(cards or [], default=str), now_webex_utc(),
+             current_topic_id()))
         return _chat_view(conn.execute("SELECT * FROM chat_messages WHERE id = ?", (cur.lastrowid,)).fetchone())
+
+
+# --- chat topics (D-23) ---
+
+def current_topic_id() -> int | None:
+    value = kv_get("current_topic_id")
+    return int(value) if value else None
+
+
+def get_topic(topic_id: int) -> dict | None:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM chat_topics WHERE id = ?", (topic_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def new_topic(title: str = "") -> dict:
+    with connect() as conn:
+        cur = conn.execute("INSERT INTO chat_topics (title, started_at) VALUES (?, ?)", (title[:80], now_webex_utc()))
+        topic = dict(conn.execute("SELECT * FROM chat_topics WHERE id = ?", (cur.lastrowid,)).fetchone())
+    kv_set("current_topic_id", str(topic["id"]))
+    return topic
+
+
+def update_topic(topic_id: int, title: str | None = None, add_turn: bool = False) -> None:
+    with connect() as conn:
+        if title is not None:
+            conn.execute("UPDATE chat_topics SET title = ? WHERE id = ? AND title = ''", (title[:80], topic_id))
+        if add_turn:
+            conn.execute("UPDATE chat_topics SET ai_turns = ai_turns + 1 WHERE id = ?", (topic_id,))
+
+
+def list_topics(limit: int = 30) -> list[dict]:
+    with connect() as conn:
+        return [dict(r) for r in conn.execute(
+            "SELECT t.*, (SELECT COUNT(*) FROM chat_messages c WHERE c.topic_id = t.id) AS turns "
+            "FROM chat_topics t ORDER BY t.id DESC LIMIT ?", (limit,))]
 
 
 def set_chat_webex_id(chat_id: int, webex_message_id: str) -> None:
@@ -559,9 +618,13 @@ def set_chat_webex_id(chat_id: int, webex_message_id: str) -> None:
         conn.execute("UPDATE chat_messages SET webex_message_id = ? WHERE id = ?", (webex_message_id, chat_id))
 
 
-def list_chat(limit: int = 100, before_id: int | None = None, roles: tuple[str, ...] | None = None) -> list[dict]:
+def list_chat(limit: int = 100, before_id: int | None = None, roles: tuple[str, ...] | None = None,
+              topic_id: int | None = None) -> list[dict]:
     """Chat turns, oldest first (the newest `limit` of them, or those before `before_id`)."""
     where, params = [], []
+    if topic_id:
+        where.append("topic_id = ?")
+        params.append(topic_id)
     if before_id:
         where.append("id < ?")
         params.append(before_id)

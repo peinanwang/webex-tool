@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from listener import assistant, poller
-from shared import config, db, events, llm, summary, templates, tools, triage_ai
+from shared import config, db, events, llm, summary, templates, tools, topics, triage_ai
 from shared.assistant_space import chat_view, mirror_user_text, room_id
 from shared.tools import ToolError, message_view, rule_view
 from shared.timeutil import period_bounds, to_webex_utc
@@ -211,8 +211,9 @@ def post_chat(body: ChatBody):
     text = body.text.strip()
     if not text:
         raise HTTPException(status_code=400, detail="Type a message first.")
-    row = mirror_user_text(text)    # stored + copied into the Webex space (marked as our own post)
-    assistant.start_reply(text)     # the reply arrives over /api/events
+    note = topics.before_question(text)  # may start a new chat topic (D-23)
+    row = mirror_user_text(text)    # stored + copied into the Webex space if it's on (marked as our own post)
+    assistant.start_reply(text, note)  # the reply arrives over /api/events
     return chat_view(row)
 
 

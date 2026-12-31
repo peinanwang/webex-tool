@@ -312,3 +312,43 @@ chat/search_answer.md:
 
 prompts/answer.md:
   period: Dec 24–31
+
+chat/topic_new.md:
+  reason: turns
+  turns: 5
+  minutes: 30
+
+chat/topic_started.md: {}
+
+chat/late_reply.md:
+  minutes: 42
+
+chat/ai_limit.md:
+  reason: hourly limit of 20 AI requests reached
+  usage: {hour: 20, max_hour: 20, day: 37, max_day: 100}
+
+chat/off_topic.md: {}
+
+chat/ping.md:
+  seconds: 2
+  error: ""
+
+chat/online.md:
+  online: true
+
+chat/pending_replies.md:
+  days: 7
+  count: 2
+  messages:
+    - {time: "Dec 31 09:12", sender: Bob Chen, space: Bob Chen, is_direct: true, text: "Can you review the release notes before noon?"}
+    - {time: "Dec 30 16:40", sender: Carol Diaz, space: Tax App, is_direct: false, text: "@you which date should we tell the client?"}
+
+chat/privacy.md:
+  excluded: [HR, Legal]
+  redact: true
+  usage: {hour: 3, max_hour: 20, day: 12, max_day: 100}
+  max_messages: 200
+  ai_triage: false
+  space: HR
+  excluded_now: true
+

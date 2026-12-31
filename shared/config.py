@@ -50,6 +50,9 @@ PORT = int(os.getenv("PORT", "8000"))
 # --- Alerts ---
 # The space A created in Webex to chat with the assistant (exact title), and the name shown on the
 # assistant's posts there (templates/chat/space_post.md).
+# The "Webex Assistant" space: an optional second chat window inside Webex (works from Webex on a phone
+# while the laptop app runs). Off by default (D-23): what's posted there is stored by Webex.
+ASSISTANT_SPACE = _flag("ASSISTANT_SPACE", "off")
 ASSISTANT_SPACE_TITLE = os.getenv("ASSISTANT_SPACE_TITLE", "").strip() or "Webex Assistant"
 ASSISTANT_NAME = os.getenv("ASSISTANT_NAME", "").strip() or "Webex Assistant"
 NOTIFY_CHANNELS = [c.strip() for c in os.getenv("NOTIFY_CHANNELS", "assistant_space,desktop").split(",") if c.strip()]

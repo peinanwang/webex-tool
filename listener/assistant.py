@@ -6,10 +6,11 @@ a slow LLM call (several seconds) never pauses polling, and post the reply to bo
 
 import threading
 
-from shared import agent, db, events
+from shared import agent, db, events, topics
 from shared.assistant_space import chat_view, post
 from shared.log import log
 from shared.templates import render
+from shared.timeutil import now_webex_utc, parse_webex
 
 
 def on_user_message(msg: dict) -> None:
@@ -17,20 +18,25 @@ def on_user_message(msg: dict) -> None:
     text = (msg.get("text") or "").strip()
     if not text:
         return
+    note = topics.before_question(text)
+    # Sent while the laptop app was off (the poller catches up on restart): say the answer is late.
+    minutes = int((parse_webex(now_webex_utc()) - parse_webex(msg["created"])).total_seconds() // 60)
+    if minutes >= 2:
+        note = render("chat/late_reply.md", minutes=minutes) + ("\n\n" + note if note else "")
     row = db.add_chat("user", text, "webex", webex_message_id=msg["id"])
     events.publish("chat_turn", chat_view(row))
-    start_reply(text)
+    start_reply(text, note)
 
 
-def start_reply(text: str) -> None:
+def start_reply(text: str, note: str = "") -> None:
     events.publish("assistant_thinking", {})
-    threading.Thread(target=_reply, args=(text,), daemon=True, name="assistant-reply").start()
+    threading.Thread(target=_reply, args=(text, note), daemon=True, name="assistant-reply").start()
 
 
-def _reply(text: str) -> None:
+def _reply(text: str, note: str = "") -> None:
     try:
         markdown, cards = agent.reply(text)
     except Exception as exc:  # agent.reply shouldn't raise, but never leave A without an answer
         log(f"[error] assistant reply failed: {exc!r}")
         markdown, cards = render("chat/error.md", message=str(exc)), []
-    post(markdown, role="assistant", cards=cards)
+    post(f"{note}\n\n{markdown}" if note else markdown, role="assistant", cards=cards)

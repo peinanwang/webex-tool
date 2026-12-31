@@ -332,6 +332,44 @@ def mark_message(message_id: str, label: Literal["correct", "should_be_high", "s
     return result(render("chat/feedback_saved.md", message=view), view, [message_card(row)])
 
 
+@tool
+def pending_replies(days: int = 7) -> dict:
+    """Messages waiting for my answer: 1:1 messages and @mentions from others that I haven't replied to in
+    that space (no AI). Example: "what do I still need to answer?" -> pending_replies()."""
+    from datetime import datetime, timedelta
+    start = datetime.now().astimezone() - timedelta(days=max(1, min(days, 30)))
+    rows = db.pending_replies(to_webex_utc(start))
+    data = {"days": days, "count": len(rows), "messages": [message_view(r) for r in rows]}
+    return result(render("chat/pending_replies.md", **data), data, [message_card(r) for r in rows[:5]])
+
+
+# === Privacy (what may be sent to the AI, D-23) ===
+
+def privacy_view() -> dict:
+    return {"excluded": privacy.excluded_spaces(), "redact": config.REDACT, "usage": llm.usage(),
+            "max_messages": config.AI_MAX_MESSAGES, "ai_triage": triage_ai.enabled()}
+
+
+@tool
+def get_privacy() -> dict:
+    """What may be sent to the AI: excluded spaces, redaction, today's AI usage and limits.
+    Example: "what do you send to the AI?"."""
+    view = privacy_view()
+    return result(render("chat/privacy.md", **view), view)
+
+
+@tool
+def set_space_excluded(space: str, excluded: bool = True) -> dict:
+    """Never send a space's messages to the AI (excluded=true), or allow it again (false). Its messages
+    are still stored and searchable on this computer. Use find_spaces for the exact title.
+    Example: "never send the HR space to the AI" -> set_space_excluded("HR")."""
+    if not space.strip():
+        raise ToolError("Which space? Give its name.")
+    privacy.set_excluded(space.strip(), excluded)
+    view = {**privacy_view(), "space": space.strip(), "excluded_now": excluded}
+    return result(render("chat/privacy.md", **view), view)
+
+
 # === Summaries ===
 
 @tool

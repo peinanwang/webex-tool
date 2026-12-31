@@ -11,7 +11,7 @@ returns None and the message falls back to the default (regular), so triage neve
 
 import json
 
-from shared import config, db, llm
+from shared import config, db, llm, privacy
 from shared.log import log
 from shared.rules import describe
 from shared.templates import render
@@ -56,6 +56,8 @@ def _example(row: dict) -> dict:
 def classify(message: dict, profile: str | None = None, examples: list[dict] | None = None,
              topic_rules: list[dict] | None = None) -> tuple[str, str, str] | None:
     """Return (category, reason, decided_by) or None if the AI couldn't decide in time."""
+    if privacy.is_excluded(message.get("room_title") or ""):
+        return None  # excluded spaces never go to the AI (D-23)
     profile = profile or get_profile()
     examples = [_example(r) for r in (examples if examples is not None else db.labeled_examples(10))]
     topics = topic_rules if topic_rules is not None else [
@@ -67,11 +69,12 @@ def classify(message: dict, profile: str | None = None, examples: list[dict] | N
         "space": message.get("room_title"),
         "space_type": "1:1 direct message" if message.get("room_type") == "direct" else "group space",
         "mentions_me": bool(message.get("mentioned_me")),
-        "text": (message.get("text") or "")[:2000],
+        "text": privacy.redact((message.get("text") or "")[:2000]),
     }, ensure_ascii=False)
     try:
-        result = llm.extract(system, user, "submit_triage", "Record the triage decision for this message.",
-                             SCHEMA, model=config.TRIAGE_MODEL, timeout=config.TRIAGE_TIMEOUT)
+        with llm.uncounted():  # opt-in, one call per message: not part of the user's request caps
+            result = llm.extract(system, user, "submit_triage", "Record the triage decision for this message.",
+                                 SCHEMA, model=config.TRIAGE_MODEL, timeout=config.TRIAGE_TIMEOUT)
     except llm.LLMUnavailable as exc:
         log(f"[triage-ai] skipped ({exc}); using the default")
         return None

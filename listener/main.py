@@ -20,8 +20,9 @@ from listener import scheduler, webhook
 from listener.api import router as api_router
 from listener.pipeline import my_id, process_message
 from listener.poller import poll_forever
-from shared import config, llm, triage_ai
-from shared.assistant_space import SpaceNotFound, find_space
+from shared import config, db, llm, triage_ai
+from shared.assistant_space import SpaceNotFound, find_space, post, room_id
+from shared.templates import render
 from shared.db import init_db
 from shared.log import log
 
@@ -41,13 +42,17 @@ async def lifespan(app: FastAPI):
     if migrated:
         log(f"Database upgraded: {', '.join(migrated)}")
     my_id()  # fail fast with a clear message if login.py hasn't been run
-    try:
-        find_space()
-        log(f"Assistant space found: '{config.ASSISTANT_SPACE_TITLE}' (chat with the assistant there)")
-    except SpaceNotFound as exc:
-        log(f"[warn] {exc}\n       Until then, chat works only on the web page, and alerts are desktop-only.")
-    except Exception as exc:
-        log(f"[error] Couldn't look up the '{config.ASSISTANT_SPACE_TITLE}' space: {exc}")
+    if config.ASSISTANT_SPACE:
+        try:
+            find_space()
+            log(f"Assistant space found: '{config.ASSISTANT_SPACE_TITLE}' (chat with the assistant there too)")
+            post(render("chat/online.md", online=True), role="notice")  # so a phone user sees it's running
+        except SpaceNotFound as exc:
+            log(f"[warn] {exc}\n       Until then, chat works only in the desktop app.")
+        except Exception as exc:
+            log(f"[error] Couldn't look up the '{config.ASSISTANT_SPACE_TITLE}' space: {exc}")
+    else:
+        db.kv_set("assistant_room_id", "")  # chat only in the desktop app (D-23 default)
 
     poll_task = None
     if config.LISTENER_MODE == "webhook":
@@ -67,6 +72,11 @@ async def lifespan(app: FastAPI):
         f"AI triage: {'on' if triage_ai.enabled() else 'off'} · alerts: {','.join(config.NOTIFY_CHANNELS)}")
     log(f"UI: {config.UI_URL}" + ("" if config.UI_DIST_DIR.exists() else "  (not built yet: cd ui && npm run build)"))
     yield
+    if room_id():
+        try:
+            post(render("chat/online.md", online=False), role="notice")
+        except Exception as exc:
+            log(f"[warn] couldn't post the offline note: {exc}")
     if poll_task:
         poll_task.cancel()
     if jobs:

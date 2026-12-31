@@ -12,7 +12,7 @@ from tests.conftest import make_message
 @pytest.fixture
 def client(tmp_db, monkeypatch):
     replies = []
-    monkeypatch.setattr(api.assistant, "start_reply", lambda text: replies.append(text))
+    monkeypatch.setattr(api.assistant, "start_reply", lambda text, note="": replies.append(text))
     c = TestClient(app)  # used without `with`, so the lifespan (Webex login, polling) doesn't run
     c.replies = replies
     return c

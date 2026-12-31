@@ -16,10 +16,10 @@ import json
 import re
 from datetime import datetime
 
-from shared import config, db, llm, tools
+from shared import config, db, llm, tools, topics
 from shared.log import log
 from shared.templates import render
-from shared.timeutil import parse_webex
+from shared.timeutil import now_webex_utc, parse_webex
 
 MAX_TOOL_RESULT_CHARS = 6000
 
@@ -99,7 +99,22 @@ SLASH_COMMANDS = {
     "/topic": lambda arg: _out(tools.call("watch", {"text": arg, "kind": "topic"}) if arg else tools.call("list_watches")),
     "/summary": _slash_summary,
     "/autoreply": _slash_autoreply,
+    "/search": lambda arg: _out(tools.call("search_messages", {"words": arg})) if arg else _usage("/search"),
+    "/pending": lambda arg: _out(tools.call("pending_replies")),
+    "/privacy": lambda arg: _out(tools.call("get_privacy")),
+    "/exclude": lambda arg: _out(tools.call("set_space_excluded", {"space": arg})) if arg else _usage("/exclude"),
+    "/include": lambda arg: _out(tools.call("set_space_excluded", {"space": arg, "excluded": False})) if arg else _usage("/include"),
+    "/new": lambda arg: (topics.start_new() and render("chat/topic_started.md"), []),
+    "/ping": lambda arg: (render("chat/ping.md", **_ping()), []),
 }
+
+
+def _ping() -> dict:
+    """Answer /ping: proves the laptop app is running, and when it last checked Webex."""
+    from listener import poller  # imported here: shared/ shouldn't depend on listener/ at import time
+    last = poller.last_ok_at
+    seconds = int((parse_webex(now_webex_utc()) - parse_webex(last)).total_seconds()) if last else None
+    return {"seconds": seconds, "error": poller.last_error or ""}
 
 
 def _slash(text: str) -> tuple[str, list]:
@@ -117,7 +132,9 @@ def _system_prompt() -> str:
 
 def _history() -> list[dict]:
     """Recent user/assistant turns in OpenAI's message format (alerts and notices left out)."""
-    turns = db.list_chat(limit=config.AGENT_HISTORY_TURNS, roles=("user", "assistant"))
+    # Only the current chat topic (D-23): follow-ups work, old conversations aren't sent again.
+    turns = db.list_chat(limit=config.AGENT_HISTORY_TURNS, roles=("user", "assistant"), topic_id=db.current_topic_id())
+    turns = [t for t in turns if not (t["role"] == "user" and t["text"].startswith("/"))]
     return [{"role": t["role"], "content": t["text"]} for t in turns]
 
 
@@ -145,25 +162,33 @@ def reply(text: str) -> tuple[str, list]:
         messages.append({"role": "user", "content": text})
     cards: list = []
     specs = tools.openai_specs()
+    topic_id = db.current_topic_id()
     try:
         system = _system_prompt()
-        for _ in range(config.AGENT_MAX_STEPS):
-            step = llm.chat(system, messages, specs)
-            if not step["tool_calls"]:
-                answer = (step["text"] or "").strip()
-                if not answer:
-                    break
-                return render("chat/answer.md", answer=answer), cards
-            messages.append(step["message"])
-            for call in step["tool_calls"]:
-                log(f"[agent] tool {call['name']}({json.dumps(call['args'], ensure_ascii=False)[:200]})")
-                outcome = tools.call(call["name"], call["args"])
-                cards.extend(outcome.get("cards") or [])
-                messages.append(_tool_message(call["id"], outcome))
+        with llm.request():  # one question = one request against the usage caps, however many steps
+            for _ in range(config.AGENT_MAX_STEPS):
+                step = llm.chat(system, messages, specs)
+                if not step["tool_calls"]:
+                    answer = (step["text"] or "").strip()
+                    if not answer:
+                        break
+                    topics.counted(topic_id)
+                    if answer.strip(" .") == "OFF_TOPIC":
+                        return render("chat/off_topic.md"), cards
+                    return render("chat/answer.md", answer=answer), cards
+                messages.append(step["message"])
+                for call in step["tool_calls"]:
+                    log(f"[agent] tool {call['name']}({json.dumps(call['args'], ensure_ascii=False)[:200]})")
+                    outcome = tools.call(call["name"], call["args"])
+                    cards.extend(outcome.get("cards") or [])
+                    messages.append(_tool_message(call["id"], outcome))
         return render("chat/not_understood.md"), cards
+    except llm.LimitReached as exc:
+        return render("chat/ai_limit.md", reason=str(exc), usage=llm.usage()), cards
     except llm.LLMUnavailable as exc:
         log(f"[agent] LLM unavailable: {exc}")
         return render("chat/llm_unavailable.md", reason=str(exc)), cards
     except Exception as exc:
         log(f"[error] agent failed: {exc!r}")
         return render("chat/error.md", message=f"Something went wrong: {exc}"), cards
+

@@ -15,9 +15,12 @@ set OPENAI_BASE_URL / OPENAI_API_KEY / LLM_MODEL in .env.
     python -m shared.llm --models      # list models your key can use
 """
 
+import contextlib
+import contextvars
 import json
 import sys
 import time
+from datetime import datetime
 
 from shared import config
 from shared.log import log
@@ -25,6 +28,73 @@ from shared.log import log
 
 class LLMUnavailable(Exception):
     """No key, network error, timeout, auth failure, or quota: callers fall back to templates."""
+
+
+class LimitReached(LLMUnavailable):
+    """Our own usage cap (AI_MAX_PER_HOUR / AI_MAX_PER_DAY, D-23). Quick commands keep working."""
+
+
+# --- usage caps (D-23) ---
+# A "request" is one thing the user asked: one chat question (however many model steps it takes),
+# one summary, one profile proposal. Calls inside request() count once; calls outside count each.
+# Profile live triage (one call per incoming message, opt-in) is not counted: uncounted().
+_scope = contextvars.ContextVar("llm_scope", default=None)
+
+
+def _usage_keys() -> tuple[str, str]:
+    now = datetime.now()
+    return f"ai_calls:{now:%Y-%m-%dT%H}", f"ai_calls:{now:%Y-%m-%d}"
+
+
+def usage() -> dict:
+    from shared import db
+    hour_key, day_key = _usage_keys()
+    return {"hour": int(db.kv_get(hour_key) or 0), "day": int(db.kv_get(day_key) or 0),
+            "max_hour": config.AI_MAX_PER_HOUR, "max_day": config.AI_MAX_PER_DAY}
+
+
+def _charge() -> None:
+    """Count one request, or raise LimitReached if the hourly or daily cap is used up."""
+    from shared import db
+    u = usage()
+    if config.AI_MAX_PER_HOUR and u["hour"] >= config.AI_MAX_PER_HOUR:
+        raise LimitReached(f"hourly limit of {config.AI_MAX_PER_HOUR} AI requests reached")
+    if config.AI_MAX_PER_DAY and u["day"] >= config.AI_MAX_PER_DAY:
+        raise LimitReached(f"daily limit of {config.AI_MAX_PER_DAY} AI requests reached")
+    hour_key, day_key = _usage_keys()
+    db.kv_set(hour_key, str(u["hour"] + 1))
+    db.kv_set(day_key, str(u["day"] + 1))
+
+
+@contextlib.contextmanager
+def request():
+    """Wrap one user request: checked and counted once at the first model call inside it."""
+    if _scope.get() is not None:
+        yield
+        return
+    token = _scope.set({"charged": False})
+    try:
+        yield
+    finally:
+        _scope.reset(token)
+
+
+@contextlib.contextmanager
+def uncounted():
+    token = _scope.set({"charged": True, "uncounted": True})
+    try:
+        yield
+    finally:
+        _scope.reset(token)
+
+
+def _maybe_charge() -> None:
+    scope = _scope.get()
+    if scope is None:
+        _charge()
+    elif not scope["charged"]:
+        _charge()
+        scope["charged"] = True
 
 
 _client = None
@@ -55,6 +125,8 @@ def _get_client():
 def _create(timeout: float | None = None, **kwargs):
     from openai import OpenAIError
     started = time.monotonic()
+    _get_client()  # no key → LLMUnavailable before anything is counted
+    _maybe_charge()
     try:
         resp = _get_client().chat.completions.create(timeout=timeout or config.LLM_TIMEOUT, **kwargs)
     except OpenAIError as exc:
