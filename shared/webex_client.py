@@ -140,6 +140,12 @@ def list_messages(room_id: str, max_items: int = 50) -> list[dict]:
     return user_request("GET", "/messages", params={"roomId": room_id, "max": max_items})["items"]
 
 
+def list_messages_before(room_id: str, before: str, max_items: int = 100) -> list[dict]:
+    """Older messages in a room: those sent before `before` (Webex UTC time), newest first.
+    Used to fetch history on demand (shared/history.py)."""
+    return user_request("GET", "/messages", params={"roomId": room_id, "before": before, "max": max_items})["items"]
+
+
 def list_group_rooms(max_items: int = 1000) -> list[dict]:
     return user_request("GET", "/rooms", params={"type": "group", "max": max_items})["items"]
 

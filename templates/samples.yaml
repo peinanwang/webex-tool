@@ -70,13 +70,6 @@ chat/spaces.md:
   spaces:
     - {title: Random, type: group, messages: 40}
 
-chat/messages_list.md:
-  period: Mon Oct 26
-  count: 2
-  messages:
-    - {time: "09:14", sender: Carol Diaz, space: Team Chat, is_direct: false, text: "anyone for lunch?", category: regular, reason: default}
-    - {time: "10:40", sender: Carol Diaz, space: Carol Diaz, is_direct: true, text: the deck is ready, category: high, reason: "ai: shares a deliverable you asked for"}
-
 chat/triage_stats.md:
   period: Mon Oct 26
   total: 42
@@ -130,10 +123,14 @@ chat/unknown_command.md:
   command: /dance
 
 summary/summary.md:
-  kind: end_of_day
-  kind_label: End of day
+  kind: on_demand
+  kind_label: Summary
   period: Mon Oct 26
   scope: all
+  filters: {space: Release Team}
+  total: 42
+  max: 200
+  sources: {messages: 42, spaces: [Release Team], left_out: 0, redacted: true}
   counts: {high: 5, regular: 37, self: 9}
   headline: The release moved to Friday, and Bob needs your PR approval by 3pm.
   highlights:
@@ -291,3 +288,27 @@ chat/status.md:
   auto_replies: 1
   ai_ready: true
   ai_triage: false
+
+chat/messages_list.md:
+  period: Dec 24–31
+  count: 2
+  total: 2
+  terms: [tax app, taxation, 报税]
+  filters: {}
+  fetched: {spaces: [Tax App], fetched: 38, capped: false, error: ""}
+  messages:
+    - {time: "Dec 30 14:02", sender: Bob Chen, space: Tax App, is_direct: false, text: "Tax app beta slips to Jan 15, QA found two blockers.", category: regular, matched: [tax app]}
+    - {time: "Dec 29 09:40", sender: Carol Diaz, space: "", is_direct: true, text: "报税 app 的进度表我更新了", category: regular, matched: [报税]}
+
+chat/search_answer.md:
+  question: what's the status of the tax app?
+  period: Dec 24–31
+  count: 6
+  answer: The beta moved to Jan 15 because QA found two blockers (Bob, Dec 30); Carol updated the schedule.
+  cited:
+    - {time: "Dec 30 14:02", sender: Bob Chen, space: Tax App, is_direct: false, text: "Tax app beta slips to Jan 15, QA found two blockers."}
+  sources: {messages: 6, spaces: [Tax App, Carol Diaz], left_out: 0, redacted: true}
+  fetched: null
+
+prompts/answer.md:
+  period: Dec 24–31

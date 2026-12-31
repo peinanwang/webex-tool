@@ -78,6 +78,21 @@ TRIAGE_TIMEOUT = float(os.getenv("TRIAGE_TIMEOUT", "8"))
 RETENTION_DAYS = int(os.getenv("RETENTION_DAYS", "7"))
 FETCHED_TTL_HOURS = float(os.getenv("FETCHED_TTL_HOURS", "24"))
 
+# --- Limits and privacy for the AI (D-23) ---
+AI_MAX_PER_HOUR = int(os.getenv("AI_MAX_PER_HOUR", "20"))       # AI calls allowed per hour (0 = no limit)
+AI_MAX_PER_DAY = int(os.getenv("AI_MAX_PER_DAY", "100"))        # ...and per day
+AI_MAX_MESSAGES = int(os.getenv("AI_MAX_MESSAGES", "200"))      # most messages sent to the AI in one request
+DEFAULT_DAYS_BACK = int(os.getenv("DEFAULT_DAYS_BACK", "7"))    # summaries / search with no dates look this far back
+TOPIC_MAX_TURNS = int(os.getenv("TOPIC_MAX_TURNS", "5"))        # follow-ups in one chat topic...
+TOPIC_MAX_MINUTES = int(os.getenv("TOPIC_MAX_MINUTES", "30"))   # ...or minutes since it started
+# Spaces whose messages are never sent to the AI (comma-separated titles; more can be added by chat).
+EXCLUDED_SPACES = [s.strip() for s in os.getenv("EXCLUDED_SPACES", "").split(",") if s.strip()]
+REDACT = _flag("REDACT", "on")  # replace emails, phone numbers and long numbers before sending
+
+# --- Fetching older messages from Webex on demand (D-23) ---
+FETCH_MAX_SPACES = int(os.getenv("FETCH_MAX_SPACES", "5"))
+FETCH_MAX_PAGES = int(os.getenv("FETCH_MAX_PAGES", "5"))         # pages of 100 messages per space
+
 # Auto-replies: answer the same person in the same space at most once per this many hours.
 AUTO_REPLY_COOLDOWN_HOURS = float(os.getenv("AUTO_REPLY_COOLDOWN_HOURS", "4"))
 

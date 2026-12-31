@@ -18,7 +18,7 @@ from typing import Callable, Literal
 
 from pydantic import ValidationError, create_model
 
-from shared import config, db, llm, profile_rules, summary, triage_ai
+from shared import config, db, llm, privacy, profile_rules, search, summary, triage_ai
 from shared.log import log
 from shared.notifier import message_card
 from shared.rules import describe, evaluate, keyword_terms
@@ -120,6 +120,17 @@ def _period(start: str, end: str):
         return period_bounds(start or None, end or None)
     except ValueError:
         raise ToolError("Dates must look like 2026-10-26 or 2026-10-26T14:00.") from None
+
+
+def _recent_period(start: str, end: str, hours: float = 0):
+    """Summaries and search: the last N hours, or the dates given, or else the last DEFAULT_DAYS_BACK days."""
+    from datetime import datetime, timedelta
+    now = datetime.now().astimezone()
+    if hours and hours > 0:
+        return now - timedelta(hours=hours), now
+    if start or end:
+        return _period(start, end)
+    return now - timedelta(days=config.DEFAULT_DAYS_BACK), now
 
 
 def status_view() -> dict:
@@ -233,21 +244,66 @@ def find_spaces(query: str = "") -> dict:
 
 # === Messages & triage ===
 
+def _search(words: str, sender: str, space: str, hours: float, start: str, end: str, limit: int,
+            fetch_older: bool) -> dict:
+    """Shared by search_messages and answer_from_messages: fetch older history if needed, then search."""
+    start_dt, end_dt = _recent_period(start, end, hours)
+    start_utc, end_utc = to_webex_utc(start_dt), to_webex_utc(end_dt)
+    fetched = None
+    started = db.kv_get("poll_started_at") or ""
+    if fetch_older and started and start_utc < started:
+        from shared import history
+        fetched = history.ensure(start_utc, space=space, sender=sender)
+    found = search.find(words, start_utc, end_utc, sender=sender, space=space, limit=limit)
+    return {"period": describe_period(start_dt, end_dt), "found": found, "fetched": fetched}
+
+
 @tool
-def search_messages(category: Literal["", "high", "regular", "self"] = "", sender: str = "", space: str = "",
-                    contains: str = "", start: str = "", end: str = "", limit: int = 20) -> dict:
-    """Find stored messages, newest first. category: 'high', 'regular', 'self' (sent by me) or '' for any.
-    sender / space / contains: partial text. start / end: local date '2026-10-26' or '2026-10-26T14:00';
-    both empty = today. Each result has an id (for mark_message) and the reason it was categorized.
-    Example: "what did Carol say today?" -> search_messages(sender="carol")."""
-    start_dt, end_dt = _period(start, end)
-    rows = db.query_messages(categories=[category] if category else None, sender=sender or None,
-                             space=space or None, contains=contains or None, start_utc=to_webex_utc(start_dt),
-                             end_utc=to_webex_utc(end_dt), limit=max(1, min(limit, 100)))
-    messages = [message_view(r) for r in rows]
-    period = describe_period(start_dt, end_dt)
-    data = {"period": period, "count": len(messages), "messages": messages}
+def search_messages(words: str = "", sender: str = "", space: str = "", hours: float = 0, start: str = "",
+                    end: str = "", limit: int = 20, fetch_older: bool = True) -> dict:
+    """Find messages on this computer (no AI reads them). words: comma-separated words to look for;
+    add synonyms and both languages, e.g. "tax app, taxation, 报税, release, deadline". Empty = any.
+    sender / space: partial name. hours: the last N hours; start / end: local dates ('2026-10-26').
+    Nothing given = the last 7 days. Older periods are fetched from Webex first (fetch_older).
+    Examples: "who talked about the tax app progress?" -> search_messages(words="tax app, taxation,
+    progress, release, 进度"); "what did Carol say today?" -> search_messages(sender="carol", start=<today>)."""
+    out = _search(words, sender, space, hours, start, end, max(1, min(limit, 50)), fetch_older)
+    rows = out["found"]["messages"]
+    messages = [{**message_view(r), "matched": r["matched"]} for r in rows]
+    data = {"period": out["period"], "count": len(messages), "total": out["found"]["total"],
+            "terms": out["found"]["terms"], "messages": messages, "fetched": out["fetched"],
+            "filters": {k: v for k, v in (("sender", sender), ("space", space)) if v}}
     return result(render("chat/messages_list.md", **data), data, [message_card(r) for r in rows[:5]])
+
+
+@tool
+def answer_from_messages(question: str, words: str = "", sender: str = "", space: str = "", hours: float = 0,
+                         start: str = "", end: str = "") -> dict:
+    """Answer a question from the matching messages, written by the AI, with the messages it used.
+    This SENDS those messages to the AI, so use it only when the user wants a written answer ("summarize
+    what they said about...", "so what's the status?"), usually after search_messages.
+    Same search arguments as search_messages."""
+    out = _search(words, sender, space, hours, start, end, config.AI_MAX_MESSAGES, True)
+    rows, left_out = privacy.allowed(out["found"]["messages"])
+    data = {"question": question, "period": out["period"], "count": len(rows), "answer": "", "cited": [],
+            "sources": privacy.sources(rows, left_out), "fetched": out["fetched"]}
+    if not rows:
+        return result(render("chat/search_answer.md", **data), data)
+    lines = [f"[{i}] {short_local(r['created'])} {r['person_name'] or r['person_email']} in {r['room_title']}: "
+             f"{privacy.redact(r['text'])}" for i, r in enumerate(reversed(rows), 1)]
+    schema = {"type": "object", "required": ["answer", "cited"], "properties": {
+        "answer": {"type": "string", "description": "The answer in 1-5 sentences, only from these messages."},
+        "cited": {"type": "array", "items": {"type": "integer"}, "description": "Numbers of the messages used."}}}
+    try:
+        reply = llm.extract(render("prompts/answer.md", period=out["period"]),
+                            f"Question: {question}\n\nMessages:\n" + "\n".join(lines),
+                            "submit_answer", "Record the answer to the question.", schema)
+    except llm.LLMUnavailable as exc:
+        raise ToolError(f"The AI isn't available ({exc}). The messages are still listed by search_messages.") from None
+    ordered = list(reversed(rows))
+    data["answer"] = reply.get("answer", "")
+    data["cited"] = [message_view(ordered[i - 1]) for i in reply.get("cited", []) if 1 <= i <= len(ordered)][:8]
+    return result(render("chat/search_answer.md", **data), data)
 
 
 @tool
@@ -279,13 +335,16 @@ def mark_message(message_id: str, label: Literal["correct", "should_be_high", "s
 # === Summaries ===
 
 @tool
-def summarize(start: str = "", end: str = "", scope: Literal["held", "all"] = "held") -> dict:
-    """Write and save a summary (it comes with links to download it as a text or Word file).
-    scope 'held' = only regular messages ("what did I miss?"); 'all' = everything incl. high messages and
-    my replies ("what happened?"). start / end: local dates like '2026-10-26' or '2026-10-26T14:00';
-    both empty = today so far. Example: "what happened Monday to Wednesday?" -> summarize(start, end, "all")."""
-    start_dt, end_dt = _period(start, end)
-    row = summary.generate(start_dt, end_dt, scope, "on_demand")
+def summarize(hours: float = 0, start: str = "", end: str = "", sender: str = "", space: str = "",
+              scope: Literal["held", "all"] = "all") -> dict:
+    """Write and save a summary (with links to download it as a text or Word file). Sends the messages
+    to the AI. hours: the last N hours. start / end: local dates like '2026-10-26' or '2026-10-26T14:00'.
+    Nothing given = the last 7 days. sender / space: only one person or one space (partial name).
+    scope 'held' = only messages that didn't notify me; 'all' = everything (default).
+    Examples: "what happened in the last 3 hours?" -> summarize(hours=3); "what did the Tax App space
+    talk about this week?" -> summarize(space="Tax App"); "what did Bob say?" -> summarize(sender="Bob")."""
+    start_dt, end_dt = _recent_period(start, end, hours)
+    row = summary.generate(start_dt, end_dt, scope, "on_demand", sender, space)
     view = summary.summary_view(row)
     return result(render("chat/summary_ready.md", summary=row["markdown"], downloads=view["downloads"]),
                   view, [summary.summary_card(row)])

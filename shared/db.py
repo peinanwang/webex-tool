@@ -106,7 +106,8 @@ CREATE TABLE IF NOT EXISTS summaries (
     markdown     TEXT NOT NULL,
     created_at   TEXT NOT NULL,
     delivered_at TEXT,                      -- when it was "emailed" (written to the outbox)
-    delivered_to TEXT                       -- outbox file path for now
+    delivered_to TEXT,                      -- outbox file path for now
+    filters      TEXT NOT NULL DEFAULT ''   -- JSON {"sender": ..., "space": ...} when narrowed (D-23)
 );
 
 -- Auto-replies A set up: when a message matches, the app answers it as A (see shared/auto_reply.py).
@@ -178,6 +179,7 @@ ADDED_COLUMNS = [
     ("rules", "source", "TEXT NOT NULL DEFAULT ''"),
     ("messages", "source", "TEXT NOT NULL DEFAULT 'live'"),
     ("auto_replies", "until", "TEXT NOT NULL DEFAULT ''"),
+    ("summaries", "filters", "TEXT NOT NULL DEFAULT ''"),
 ]
 
 
@@ -359,6 +361,21 @@ def query_messages(categories: list[str] | None = None, sender: str | None = Non
     params.append(limit)
     with connect() as conn:
         return [dict(r) for r in conn.execute(sql, params)]
+
+
+def query_messages_any(terms: list[str], start_utc: str | None = None, end_utc: str | None = None,
+                       sender: str = "", space: str = "", limit: int = 5000) -> list[dict]:
+    """Messages containing any of these words (case-insensitive substring), newest first. For search."""
+    where = ["(" + " OR ".join("LOWER(text) LIKE ?" for _ in terms) + ")"]
+    params: list = [f"%{t.lower()}%" for t in terms]
+    for clause, value in (("created >= ?", start_utc), ("created < ?", end_utc),
+                          ("(person_email LIKE ? OR person_name LIKE ?)", sender), ("room_title LIKE ?", space)):
+        if value:
+            where.append(clause)
+            params += [value] if clause.startswith("created") else [f"%{value}%"] * clause.count("?")
+    sql = f"SELECT * FROM messages WHERE {' AND '.join(where)} ORDER BY created DESC LIMIT ?"
+    with connect() as conn:
+        return [dict(r) for r in conn.execute(sql, params + [limit])]
 
 
 def count_by_category(start_utc: str, end_utc: str) -> dict[str, int]:
@@ -568,12 +585,13 @@ def _summary_view(row: sqlite3.Row) -> dict:
 
 
 def add_summary(kind: str, period_start: str, period_end: str, scope: str, markdown: str,
-                data: dict | None) -> dict:
+                data: dict | None, filters: dict | None = None) -> dict:
     with connect() as conn:
         cur = conn.execute(
-            "INSERT INTO summaries (kind, period_start, period_end, scope, data_json, markdown, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (kind, period_start, period_end, scope, json.dumps(data) if data else None, markdown, now_webex_utc()))
+            "INSERT INTO summaries (kind, period_start, period_end, scope, data_json, markdown, created_at, filters) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (kind, period_start, period_end, scope, json.dumps(data) if data else None, markdown, now_webex_utc(),
+             json.dumps(filters, ensure_ascii=False) if filters else ""))
         return _summary_view(conn.execute("SELECT * FROM summaries WHERE id = ?", (cur.lastrowid,)).fetchone())
 
 

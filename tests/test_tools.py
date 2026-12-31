@@ -64,7 +64,7 @@ def test_search_contacts_spaces_and_feedback(tmp_db):
                                    created=TODAY))
     found = tools.call("search_messages", {"sender": "carol"})
     assert found["data"]["count"] == 1 and "release moved" in found["display"]
-    assert tools.call("search_messages", {"contains": "release"})["data"]["count"] == 1
+    assert tools.call("search_messages", {"words": "release"})["data"]["count"] == 1
     assert tools.call("find_contacts", {"query": "bob"})["data"][0]["email"] == "bob@x.com"
     assert tools.call("find_spaces", {"query": "team"})["data"][0]["title"] == "Team Chat"
     marked = tools.call("mark_message", {"message_id": "m1", "label": "should_be_high"})

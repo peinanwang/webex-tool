@@ -34,7 +34,7 @@ def keyword_terms(value: str) -> list[str]:
     return [t.strip().lower() for t in _SEPARATORS.split(value or "") if t.strip()]
 
 
-def _term_matches(term: str, text: str) -> bool:
+def term_matches(term: str, text: str) -> bool:
     if term.isascii():
         # (?<![a-z0-9]) / (?![a-z0-9]): not glued to other letters or digits, i.e. a whole word.
         return re.search(rf"(?<![a-z0-9]){re.escape(term)}(?:s|es)?(?![a-z0-9])", text) is not None
@@ -43,7 +43,7 @@ def _term_matches(term: str, text: str) -> bool:
 
 def keyword_matches(value: str, text: str) -> bool:
     text = (text or "").lower()
-    return any(_term_matches(term, text) for term in keyword_terms(value))
+    return any(term_matches(term, text) for term in keyword_terms(value))
 
 
 def rule_matches(rule: dict, message: dict) -> bool:

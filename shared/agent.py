@@ -72,7 +72,18 @@ def _slash_autoreply(arg: str):
 
 
 def _slash_summary(arg: str):
-    return _out(tools.call("summarize", {"scope": "all" if arg.lower() == "all" else "held"}))
+    """/summary (last 7 days) · /summary 3h (last 3 hours) · /summary today · /summary held"""
+    arg = arg.strip().lower()
+    hours = re.fullmatch(r"(\d+(?:\.\d+)?)\s*h", arg)
+    if hours:
+        return _out(tools.call("summarize", {"hours": float(hours.group(1))}))
+    if arg == "today":
+        return _out(tools.call("summarize", {"start": datetime.now().date().isoformat()}))
+    if arg in ("held", "quiet"):
+        return _out(tools.call("summarize", {"scope": "held"}))
+    if arg in ("", "all", "week"):
+        return _out(tools.call("summarize", {}))
+    return _usage(f"/summary {arg}")
 
 
 # Slash commands: instant, free, and they work when the AI is down. The text after the command is

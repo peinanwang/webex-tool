@@ -9,8 +9,8 @@
     truncated: always false here
 #}
 ## {{ kind_label }} · {{ period }}
-Nothing to summarize: {% if scope == "held" %}no messages were held for you{% else %}no messages{% endif %} in this period. 🎉
+Nothing to summarize: {% if scope == "held" %}no messages without a notification{% else %}no messages{% endif %} in this period. 🎉
 {% if data_starts_at %}
 
-_No data before {{ data_starts_at }} (Webex Focus wasn't running yet)._
+_No data on this computer before {{ data_starts_at }}._
 {% endif %}

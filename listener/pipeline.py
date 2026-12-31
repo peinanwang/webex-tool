@@ -62,6 +62,44 @@ def triage(row: dict) -> tuple[str, str, str]:
     return category, reason, decided_by
 
 
+def build_row(msg: dict, room: dict, me: str) -> dict:
+    """A Webex message as a `messages` row (category 'self' for A's own; others are decided by the caller)."""
+    mentioned_me = me in msg.get("mentionedPeople", []) or "all" in msg.get("mentionedGroups", [])
+    text = msg.get("text", "")
+    if msg.get("files"):
+        text = f"{text} [attachment]".strip()
+    row = {
+        "id": msg["id"],
+        "room_id": msg["roomId"],
+        "room_title": room.get("title", ""),
+        "room_type": msg.get("roomType", room.get("type", "")),
+        "person_id": msg["personId"],
+        "person_email": msg.get("personEmail", ""),
+        "person_name": _display_name(msg["personId"], msg.get("personEmail", "")),
+        "text": text,
+        "created": msg["created"],
+        "mentioned_me": int(mentioned_me),
+        "focus_on": 0,  # legacy column (focus mode was removed, D-22)
+        "source": "live",
+    }
+    if msg["personId"] == me:
+        # A's own messages: kept for summary context, never triaged or notified.
+        row["category"], row["reason"], row["decided_by"] = "self", "self", "self"
+    return row
+
+
+def store_fetched(msg: dict, room: dict) -> bool:
+    """Store an older message fetched on demand (D-23): rules decide its category for the record, but it
+    never notifies or gets an auto-reply (it's old news). Expires after FETCHED_TTL_HOURS."""
+    if db.message_exists(msg["id"]) or db.is_app_post(msg["id"]) or msg["roomId"] == assistant_room_id():
+        return False
+    row = build_row(msg, room, my_id())
+    row["source"] = "fetched"
+    if row.get("category") != "self":
+        row["category"], row["reason"], row["decided_by"] = evaluate(row, db.list_rules(enabled_only=True))
+    return db.insert_message(row)
+
+
 def process_message(message_id: str, message: dict | None = None) -> str:
     """Fetch (if needed), route, decide (rules), and store one message; notify A if a rule (or the default) says so.
 
@@ -84,37 +122,15 @@ def process_message(message_id: str, message: dict | None = None) -> str:
             return "assistant"
         return "skipped:assistant-space"
 
-    room = _get_room(msg["roomId"])
-    mentioned_me = me in msg.get("mentionedPeople", []) or "all" in msg.get("mentionedGroups", [])
-
-    text = msg.get("text", "")
-    if msg.get("files"):
-        text = f"{text} [attachment]".strip()
-
-    row = {
-        "id": msg["id"],
-        "room_id": msg["roomId"],
-        "room_title": room.get("title", ""),
-        "room_type": msg.get("roomType", room.get("type", "")),
-        "person_id": msg["personId"],
-        "person_email": msg.get("personEmail", ""),
-        "person_name": _display_name(msg["personId"], msg.get("personEmail", "")),
-        "text": text,
-        "created": msg["created"],
-        "mentioned_me": int(mentioned_me),
-        "focus_on": 0,  # legacy column (focus mode was removed, D-22)
-    }
-
-    if msg["personId"] == me:
-        # A's own messages: kept for summary context, never triaged or notified.
-        row["category"], row["reason"], row["decided_by"] = "self", "self", "self"
-    else:
+    row = build_row(msg, _get_room(msg["roomId"]), me)
+    if row.get("category") != "self":
         row["category"], row["reason"], row["decided_by"] = triage(row)
 
     if not db.insert_message(row):
         return "duplicate"  # another delivery of the same message won the race
 
     should_notify = row["category"] == "high"
+    text = row["text"]
     preview = text if len(text) <= 60 else text[:57] + "..."
     log(f"[{row['category']}] {row['person_email'] or '?'} in {row['room_title'] or '?'}: {preview!r}"
         f"  ({row['reason']})")
