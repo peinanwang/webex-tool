@@ -32,7 +32,7 @@ Code: `shared/tools.py` (registry), `shared/agent.py` (chat loop), `mcp_server/s
 
 | Tool | What it does | A might say |
 |---|---|---|
-| `search_messages(words, sender, space, hours, start, end, limit, fetch_older)` 🟢 | Local search: `words` are comma-separated alternatives the AI picks (synonyms, both languages); best matches first. Periods before the app started are fetched from Webex first. Nothing goes to the AI | "Who talked about the tax app progress?" · "What did C say today?" |
+| `search_messages(words, sender, space, hours, start, end, limit, fetch_older)` 🟢 | Local search: `words` are comma-separated alternatives the AI picks (synonyms; word forms match by themselves); best matches first (SQLite FTS5, BM25). Periods before the app started are fetched from Webex first. Nothing goes to the AI | "Who talked about the tax app progress?" · "What did C say today?" |
 | `answer_from_messages(question, words, sender, space, hours, start, end)` 🔴 | A short written answer from the matching messages, with the messages it used and what was sent to the AI | "So what's the status of the release?" |
 | `pending_replies(days)` 🟢 | 1:1 messages and @mentions with no reply from A in that space since | "What do I still need to answer?" |
 | `get_triage_stats(start, end)` | Counts per category, how many A has reviewed, and accuracy based on A's corrections | "How accurate was triage today?" |

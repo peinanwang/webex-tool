@@ -77,7 +77,7 @@ flowchart TB
 |---|---|---|---|---|
 | 1 | Catch up after a meeting | "what happened in the last 3 hours?" | `/summary 3h` | 🔴 |
 | 2 | One person or one space | "what did Bob say this week?" | `/summary` + Summaries page filters | 🔴 |
-| 3 | Find messages | "who talked about the tax app progress?" | `/search tax app, 报税` | 🟡 / 🟢 |
+| 3 | Find messages | "who talked about the tax app progress?" | `/search tax app, taxation` | 🟡 / 🟢 |
 | 4 | A written answer | "so what's the status of the release?" | | 🔴 |
 | 5 | Older history | "what did the Tax App space discuss two weeks ago?" | | 🟢 fetch |
 | 6 | Notify me about what matters | "notify me when Erin writes" | `/watch outage` | 🟡 / 🟢 |
@@ -110,9 +110,9 @@ flowchart TB
 ## 3. Find messages 🟡 / 🟢
 
 *Situation:* "someone mentioned the tax app schedule, who was it?"
-**Say:** "who talked about the tax app progress?" The AI only turns your question into words to look for, in both languages: `tax app, taxation, 报税, progress, release` 🟡. **Or:** `/search tax app, 报税, release` 🟢.
+**Say:** "who talked about the tax app progress?" The AI only turns your question into words to look for, key terms and synonyms: `tax app, taxation, progress, release` 🟡. The search itself uses SQLite's full-text index: "release" also finds "released", accents don't matter, best matches first. **Or:** `/search tax app, taxation, release` 🟢.
 **You see:** the matching messages, best matches first (the more of the words a message has, the higher), with who, where and when. "Nothing was sent to the AI."
-**Why not semantic search?** It would need every message sent to an AI service (embeddings) or a local model (ruled out, D-17). Asking the AI for synonyms and both languages gets most of the benefit with no message leaving the computer. See D-24.
+**Why not semantic search?** It would need every message sent to an AI service (embeddings) or a local model (ruled out, D-17). Asking the AI for synonyms gets most of the benefit with no message leaving the computer. See D-26.
 **Tests:** `test_search_scores_by_words_matched_and_handles_chinese`, `test_search_tool_lists_locally_and_says_nothing_was_sent`.
 
 ## 4. A written answer 🔴

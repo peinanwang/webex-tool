@@ -1,15 +1,16 @@
-"""Local message search (D-23): the AI picks the words, this file finds the messages. No AI here.
+"""Local message search (D-26): the AI picks the words, this file finds the messages. No AI here.
 
-The assistant turns a question such as "how is the tax app going?" into words, both languages if
-useful ("tax app, taxation, 报税, release, deadline"). Here we:
-1. narrow by period, person and space in SQL (a LIKE per word, so any language works, even 2-character
-   Chinese words that full-text indexes skip),
-2. score each message by how many different words it contains (Latin words must be whole words, the
-   same matching as keyword rules), newest first among equal scores,
-3. return the best ones with the words they matched.
+The assistant turns a question such as "how is the tax app going?" into words: the key terms and
+synonyms ("tax app, taxation, release, deadline"). Here SQLite's full-text index (FTS5, see
+db.FTS_SCHEMA) finds messages with any of them:
+- English word forms match each other (release / released / releasing), accents are ignored (French),
+- a term with several words ("tax app") must appear as that phrase,
+- results are ranked by BM25: messages with more of the terms, and with rarer terms, come first;
+  newest first among equal scores,
+- period, person and space narrow it in the same query.
 
-For a week of messages (thousands of rows) this takes milliseconds. If the data grows a lot, SQLite's
-FTS5 full-text index is the next step; the interface stays the same.
+If this SQLite has no FTS5, a slower scan (LIKE per word + whole-word check) gives the same kind of
+answer, ranked by how many terms matched.
 """
 
 from shared import db
@@ -23,6 +24,14 @@ def find(words: str, start_utc: str, end_utc: str, sender: str = "", space: str 
         rows = db.query_messages(sender=sender or None, space=space or None, start_utc=start_utc,
                                  end_utc=end_utc, limit=limit)
         return {"messages": [{**r, "matched": []} for r in rows], "total": len(rows), "terms": []}
+    if db.HAS_FTS:
+        rows, total = db.search_messages_fts(terms, start_utc, end_utc, sender=sender, space=space, limit=limit)
+        return {"messages": rows, "total": total, "terms": terms}
+    return _scan(terms, start_utc, end_utc, sender, space, limit)
+
+
+def _scan(terms: list[str], start_utc: str, end_utc: str, sender: str, space: str, limit: int) -> dict:
+    """Fallback without FTS5: SQL LIKE narrows, the keyword-rule matcher checks whole words."""
     candidates = db.query_messages_any(terms, start_utc=start_utc, end_utc=end_utc, sender=sender, space=space)
     scored = []
     for row in candidates:

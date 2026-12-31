@@ -32,7 +32,7 @@ Instant, they work without the AI, and nothing goes to the AI.
 | Command | What it does |
 |---|---|
 | `/summary` · `/summary 3h` · `/summary today` | Summary of the last 7 days · last 3 hours · today (this one uses the AI if available) |
-| `/search tax app, 报税` | Find messages with any of these words |
+| `/search tax app, taxation` | Find messages with any of these words |
 | `/pending` | 1:1 messages and @mentions you haven't answered |
 | `/status` | Today at a glance |
 | `/rules` · `/rule off 3` · `/rule on 3` · `/rule delete 3` | List, pause, resume, delete rules |

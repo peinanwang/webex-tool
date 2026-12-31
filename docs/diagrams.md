@@ -60,7 +60,7 @@ flowchart LR
     end
     subgraph Y["🟡 AI sees only the user's words"]
         direction TB
-        Y1["Pick search words<br/>'tax app, 报税, release'"]
+        Y1["Pick search words<br/>'tax app, taxation, release'"]
         Y2["Write a rule from a sentence<br/>'mute Monitor Bot'"]
         Y3["Profile → suggested rules"]
     end
@@ -135,8 +135,8 @@ sequenceDiagram
     U->>W: who talked about the tax app progress?
     W->>A: question (new topic or follow-up?)
     A->>L: 🟡 question + tool list (no messages)
-    L-->>A: search_messages(words="tax app, 报税, progress, release")
-    A->>S: find these words, last 7 days
+    L-->>A: search_messages(words="tax app, taxation, progress, release")
+    A->>S: full-text index (FTS5), last 7 days
     opt the period starts before the app did
         S->>X: GET older messages (max 5 spaces × 5 pages)
         X-->>S: messages (kept 24 h, never notify)

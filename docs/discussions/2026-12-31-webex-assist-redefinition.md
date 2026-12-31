@@ -75,3 +75,9 @@ Q10 (Embedded Apps, parked), Q7 (may message content go to the LLM gateway; the 
 ## Next
 
 The user tries the sandbox and the desktop app at home, then checks [VERIFY.md](../VERIFY.md) with real accounts. After that, one pull request from `claude/webex-assist` into `v2` (D-23). Possible later: a "what was sent to the AI" local log, encryption at rest, the AI usage view in the window as a chart.
+
+## Later still: search language (D-26)
+
+- Question: why no FTS5? Answer: only because FTS5's tokenizers miss Chinese words (no spaces; trigram needs 3+ characters); the data is small enough for a scan, and the scan shared the keyword-rule matcher.
+- The user: the product is **English only**, maybe French later. Use the ready-made search (FTS5) directly; other rule refinements come later.
+- Done: `messages_fts` (porter stemmer, accent folding), BM25 ranking, phrase per term, `LIKE` fallback; Chinese examples replaced by English/French. Open: keyword rules still use their own matcher (no word forms); French word forms would need a French tokenizer.

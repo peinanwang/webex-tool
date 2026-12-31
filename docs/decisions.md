@@ -133,7 +133,7 @@ Questions nobody can answer yet. When one is answered, remove it here and add a 
 *Supersedes:* Q9 (removed from open questions).
 
 
-### D-24 · 2026-12-31 · Active
+### D-24 · 2026-12-31 · Superseded by D-26
 **Search uses SQL `LIKE` plus word scoring, not SQLite FTS5 (refines D-23's search line).**
 The AI turns the question into words (both languages); `shared/search.py` finds messages containing any of them and ranks them by how many they contain, then by date. Latin-script words match as whole words (optional plural), Chinese as substrings: the same matcher as keyword rules.
 *Why:* FTS5's default tokenizer doesn't split Chinese, and the trigram tokenizer misses 2-character words like 报税. At one user's volume (7 days, a few thousand messages) a scan takes milliseconds. *Next step if data grows:* FTS5 (trigram) for 3+ character terms, `LIKE` for shorter ones.
@@ -143,3 +143,11 @@ The AI turns the question into words (both languages); `shared/search.py` finds 
 - The Electron app starts the server with a random `APP_TOKEN` and adds it as `X-App-Token` to every request of its window; the server answers anything else with 403 and a short page. No token (terminal, sandbox, tests) = no lock.
 - `summarize` fetches the missing part from Webex too when its period starts before the app started (same limits as search).
 *Why:* D-20 says the data is only visible in the app; a browser tab on `localhost` would bypass that. A per-start secret needs no login screen. Summaries of "two weeks ago" should work the same as searches.
+
+### D-26 · 2026-12-31 · Active
+**The product is English-first (French may come later); search uses SQLite's full-text index (FTS5). Supersedes D-24.**
+- Messages, prompts and examples assume English. French may be added later; nothing else is planned.
+- `messages_fts` is an FTS5 index over `messages.text` (external content, kept in step by triggers, rebuilt at every start). Tokenizer `porter unicode61 remove_diacritics 2`: English word forms match each other (release / released / releasing), accents are ignored (impôts = impots). Each AI-picked term is a quoted phrase; results are ranked by BM25 (more terms and rarer terms first), then newest.
+- Keyword rules keep their own matcher (`shared/rules.py`: whole words, optional plural) for now; making rules match word forms like search does is a later step.
+- Fallback: if a SQLite build has no FTS5, search scans with `LIKE` as in D-24.
+*Why:* D-24 avoided FTS5 only because its tokenizers miss Chinese words. With English (and French) that problem is gone, and a ready-made index gives word forms, phrase matching and better ranking for free. Porter is an English stemmer: French words get accent folding and whole-word matching, but not French word forms (that would need a French tokenizer if French becomes important).

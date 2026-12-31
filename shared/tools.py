@@ -267,7 +267,7 @@ def _search(words: str, sender: str, space: str, hours: float, start: str, end: 
 def search_messages(words: str = "", sender: str = "", space: str = "", hours: float = 0, start: str = "",
                     end: str = "", limit: int = 20, fetch_older: bool = True) -> dict:
     """Find messages on this computer (no AI reads them). words: comma-separated words to look for;
-    add synonyms and both languages, e.g. "tax app, taxation, 报税, release, deadline". Empty = any.
+    add synonyms (word forms match by themselves), e.g. "tax app, taxation, release, deadline". Empty = any.
     sender / space: partial name. hours: the last N hours; start / end: local dates ('2026-10-26').
     Nothing given = the last 7 days. Older periods are fetched from Webex first (fetch_older).
     Examples: "who talked about the tax app progress?" -> search_messages(words="tax app, taxation,

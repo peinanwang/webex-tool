@@ -202,6 +202,45 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
+# --- full-text index for search (D-26) ---
+# FTS5 is SQLite's built-in full-text search. messages_fts is an index over messages.text: it stores
+# no copy of the text ("external content"), only which words appear in which row (by rowid).
+# - tokenizer 'porter unicode61 remove_diacritics 2': split on spaces/punctuation, lower-case, drop
+#   accents (é → e, so French words match without accents), and reduce English words to their stem
+#   (release / released / releasing → releas), so any form finds the others.
+# - the triggers keep the index in step with the table on insert, delete and text change.
+# - init_db() rebuilds it at every start: a few thousand messages take milliseconds, and it repairs
+#   the index after anything that changed rowids behind its back (a table migration, a VACUUM).
+FTS_SCHEMA = """
+CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
+    text, content='messages', content_rowid='rowid',
+    tokenize='porter unicode61 remove_diacritics 2');
+CREATE TRIGGER IF NOT EXISTS messages_fts_insert AFTER INSERT ON messages BEGIN
+    INSERT INTO messages_fts(rowid, text) VALUES (new.rowid, new.text);
+END;
+CREATE TRIGGER IF NOT EXISTS messages_fts_delete AFTER DELETE ON messages BEGIN
+    INSERT INTO messages_fts(messages_fts, rowid, text) VALUES ('delete', old.rowid, old.text);
+END;
+CREATE TRIGGER IF NOT EXISTS messages_fts_update AFTER UPDATE OF text ON messages BEGIN
+    INSERT INTO messages_fts(messages_fts, rowid, text) VALUES ('delete', old.rowid, old.text);
+    INSERT INTO messages_fts(rowid, text) VALUES (new.rowid, new.text);
+END;
+INSERT INTO messages_fts(messages_fts) VALUES ('rebuild');
+"""
+HAS_FTS = True  # False if this SQLite was built without FTS5; search then falls back to LIKE
+
+
+def _setup_fts(conn: sqlite3.Connection) -> None:
+    global HAS_FTS
+    try:
+        conn.executescript(FTS_SCHEMA)
+        HAS_FTS = True
+    except sqlite3.OperationalError as e:  # "no such module: fts5"
+        HAS_FTS = False
+        from shared.log import log
+        log(f"full-text search unavailable ({e}); search uses a slower scan")
+
+
 def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
     return {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
 
@@ -239,6 +278,7 @@ def init_db() -> list[str]:
     with connect() as conn:
         migrated = _migrate(conn)
         conn.executescript(SCHEMA)
+        _setup_fts(conn)
     return migrated
 
 
@@ -373,9 +413,52 @@ def query_messages(categories: list[str] | None = None, sender: str | None = Non
         return [dict(r) for r in conn.execute(sql, params)]
 
 
+def fts_query(terms: list[str]) -> str:
+    """'tax app', 'release' → '"tax app" OR "release"'. Each term is quoted, so it's a phrase (words in
+    this order) and characters like - : * ( ) in it are just text, not FTS5 query syntax."""
+    return " OR ".join('"' + t.replace('"', " ") + '"' for t in terms if t.strip())
+
+
+def search_messages_fts(terms: list[str], start_utc: str | None = None, end_utc: str | None = None,
+                        sender: str = "", space: str = "", limit: int = 20) -> tuple[list[dict], int]:
+    """Messages containing any of these terms, best first (BM25), with the terms each one matched.
+    Returns (rows, how many matched in total)."""
+    query = fts_query(terms)
+    if not query:
+        return [], 0
+    where, params = ["messages_fts MATCH ?"], [query]
+    for clause, value in (("m.created >= ?", start_utc), ("m.created < ?", end_utc),
+                          ("(m.person_email LIKE ? OR m.person_name LIKE ?)", sender), ("m.room_title LIKE ?", space)):
+        if value:
+            where.append(clause)
+            params += [value] if "created" in clause else [f"%{value}%"] * clause.count("?")
+    base = f"FROM messages_fts JOIN messages m ON m.rowid = messages_fts.rowid WHERE {' AND '.join(where)}"
+    with connect() as conn:
+        total = conn.execute(f"SELECT COUNT(*) {base}", params).fetchone()[0]
+        # bm25(): lower is better. It rewards rare words and messages that contain more of the terms.
+        rows = [dict(r) for r in conn.execute(
+            f"SELECT m.*, m.rowid AS _rowid {base} ORDER BY bm25(messages_fts), m.created DESC LIMIT ?",
+            params + [limit])]
+        # Which terms each result matched (shown to the user): one small query per term, limited to
+        # these rows. Uses the index, so "release" also counts a message that says "released".
+        ids = [r["_rowid"] for r in rows]
+        matched: dict[int, list[str]] = {i: [] for i in ids}
+        if ids:
+            marks = ",".join("?" * len(ids))
+            for term in terms:
+                for (rowid,) in conn.execute(
+                        f"SELECT rowid FROM messages_fts WHERE messages_fts MATCH ? AND rowid IN ({marks})",
+                        [fts_query([term])] + ids):
+                    matched[rowid].append(term)
+    for r in rows:
+        r["matched"] = matched[r.pop("_rowid")]
+    return rows, total
+
+
 def query_messages_any(terms: list[str], start_utc: str | None = None, end_utc: str | None = None,
                        sender: str = "", space: str = "", limit: int = 5000) -> list[dict]:
-    """Messages containing any of these words (case-insensitive substring), newest first. For search."""
+    """Messages containing any of these words (case-insensitive substring), newest first. Search uses
+    this only when SQLite has no FTS5."""
     where = ["(" + " OR ".join("LOWER(text) LIKE ?" for _ in terms) + ")"]
     params: list = [f"%{t.lower()}%" for t in terms]
     for clause, value in (("created >= ?", start_utc), ("created < ?", end_utc),

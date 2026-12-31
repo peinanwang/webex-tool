@@ -103,7 +103,7 @@ chat/focus_profile.md:
   topics:
     - {id: 5, value: "q3 launch, launch date", name: the Q3 launch, category: high, enabled: true}
   profile_rules:
-    - {id: 7, category: high, match_type: keyword, value: "outage, prod down, 宕机", name: outages, many: true, enabled: true}
+    - {id: 7, category: high, match_type: keyword, value: "outage, prod down, incident", name: outages, many: true, enabled: true}
   pending: null
   corrections: 7
 
@@ -208,7 +208,7 @@ chat/watch_list.md:
     - {id: 5, value: "q3 launch, launch date", name: the Q3 launch, category: high, enabled: true}
 
 chat/watch_added.md:
-  rule: {id: 6, match_type: keyword, value: "q3 launch, launch date, q3发布", name: the Q3 launch, many: true, category: high, enabled: true}
+  rule: {id: 6, match_type: keyword, value: "q3 launch, launch date, go-live", name: the Q3 launch, many: true, category: high, enabled: true}
   already: false
 
 chat/profile_proposal.md:
@@ -216,7 +216,7 @@ chat/profile_proposal.md:
   proposed: true
   pending:
     groups:
-      - {label: outages, keywords: [outage, prod down, 宕机, 挂了, sev1]}
+      - {label: outages, keywords: [outage, prod down, incident, sev1]}
     people:
       - {name: Bob, email: bob@example.com}
       - {name: Dana, email: ""}
@@ -227,7 +227,7 @@ chat/profile_proposal.md:
 
 chat/profile_applied.md:
   rules:
-    - {id: 7, category: high, match_type: keyword, value: "outage, prod down, 宕机", name: outages, many: true, enabled: true}
+    - {id: 7, category: high, match_type: keyword, value: "outage, prod down, incident", name: outages, many: true, enabled: true}
     - {id: 8, category: high, match_type: sender, value: bob@example.com, name: Bob, many: false, enabled: true}
 
 prompts/keywords.md:
@@ -261,7 +261,7 @@ chat/auto_reply_phrase.md:
 chat/auto_replies_list.md:
   auto_replies:
     - {id: 2, match_type: direct_or_mention, value: "", reply: "I'm focusing until 3pm, I'll get back to you then.", until: "18:00", ended: false, enabled: true}
-    - {id: 3, match_type: keyword, value: "invoice, 发票", reply: Please send invoices to finance@example.com., until: "", ended: false, enabled: false}
+    - {id: 3, match_type: keyword, value: "invoice, facture", reply: Please send invoices to finance@example.com., until: "", ended: false, enabled: false}
   cooldown_hours: 4
 
 chat/auto_reply_added.md:
@@ -291,12 +291,12 @@ chat/messages_list.md:
   period: Dec 24–31
   count: 2
   total: 2
-  terms: [tax app, taxation, 报税]
+  terms: [tax app, taxation, impot]
   filters: {}
   fetched: {spaces: [Tax App], fetched: 38, capped: false, error: ""}
   messages:
     - {time: "Dec 30 14:02", sender: Bob Chen, space: Tax App, is_direct: false, text: "Tax app beta slips to Jan 15, QA found two blockers.", category: regular, matched: [tax app]}
-    - {time: "Dec 29 09:40", sender: Carol Diaz, space: "", is_direct: true, text: "报税 app 的进度表我更新了", category: regular, matched: [报税]}
+    - {time: "Dec 29 09:40", sender: Carol Diaz, space: "", is_direct: true, text: "La déclaration d'impôts dans l'app est prête", category: regular, matched: [impot]}
 
 chat/search_answer.md:
   question: what's the status of the tax app?

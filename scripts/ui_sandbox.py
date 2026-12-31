@@ -46,7 +46,7 @@ DAYS_IN_WEBEX = 21
 SCENARIOS = [
     ("1  Catch up", "what happened in the last 3 hours?   ·   /summary 3h"),
     ("2  One person / space", "what did Bob say this week?   ·   summarize the Tax App space"),
-    ("3  Find messages", "who talked about the tax app progress?   ·   /search tax app, 报税, release"),
+    ("3  Find messages", "who talked about the tax app progress?   ·   /search tax app, taxation, release"),
     ("4  Written answer", "so what's the status of the tax app release?"),
     ("5  Older history", "what did the Tax App space discuss two weeks ago?   (fetched from 'Webex')"),
     ("6  Notify", "notify me when Erin writes   ·   watch for the word outage"),
@@ -173,7 +173,7 @@ LOCAL = [
     (54, "monitor", "Tax App", "outage: disk 85% on build-02", 0),                                       # UC-7
     (50, "erin", "", "Can you send me the tax app status by Friday?", 0),                                 # UC-10
     (46, "dana", "HR", "Salary review for carol@example.com is scheduled, call me at +1 415 555 0100", 0),  # UC-11
-    (30, "bob", "Tax App", "报税 app 的进度表我更新了, release still Jan 10", 0),                           # UC-3 (Chinese)
+    (30, "bob", "Tax App", "la déclaration d'impôts dans l'app : sortie toujours le 10 janvier", 0),        # UC-3 (French)
     (26, "carol", "Random", "who wants pizza?", 0),                                                      # UC-8
     (22, "monitor", "Tax App", "outage: build-02 back to normal", 0),                                    # UC-7
     (20, "me", "Tax App", "Thanks Bob, I'll check the schedule", 0),

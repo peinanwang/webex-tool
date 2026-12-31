@@ -80,7 +80,7 @@ Python 3.11+, FastAPI, uvicorn, httpx, official `mcp` SDK **v2** (`from mcp.serv
 Rule actions: **Notify** (`category='high'`) or **Mute** (`category='regular'`). Match types: sender, space, keyword, mention-of-A (and legacy `topic`, judged by AI triage).
 Order: matching rules → **the most specific level wins: sender > space > keyword > mention**; at that level **mute beats notify**; then the oldest rule. No rule matched → @mention of A → `high` → profile live triage (only if `AI_TRIAGE=on`; **default off**; it only fills gaps) → `regular` (stored quietly).
 So "watch outage" + "mute Monitor Bot" = everyone's outage notifies except the bot's; a muted space also silences @mentions there unless a person rule says otherwise.
-**Keyword-first (D-18):** no AI reads incoming messages by default. The AI turns a topic (`/topic`) or the profile into keyword rules once (`shared/profile_rules.py`; `apply_focus_profile` confirms). A keyword rule's value may list alternatives (`outage, 宕机 | prod down`); Latin terms match whole words (optional plural), other scripts as substrings. Search uses the same matcher (D-24).
+**Keyword-first (D-18):** no AI reads incoming messages by default. The AI turns a topic (`/topic`) or the profile into keyword rules once (`shared/profile_rules.py`; `apply_focus_profile` confirms). A keyword rule's value may list alternatives (`outage, incident | prod down`); terms match whole words (optional plural). Search uses SQLite FTS5 instead (D-26: word forms match, ranked by BM25).
 There are **no rules by default** (`scripts/reset_demo.py` clears them). Rule logic lives in `shared/rules.py` (pure, unit-tested; `tests/test_rule_precedence.py` has the scenarios).
 
 Message `category`: `high` (notified), `regular` (stored), `self`. Each row also stores `reason` (e.g. `rule#2 sender=…`, `default:mention`, `ai: reports an outage`), `decided_by` (`rule`/`default`/`ai`/`self`), `source` (`live`/`fetched`), `notified_at`, and `feedback`.
@@ -88,7 +88,8 @@ Message `category`: `high` (notified), `regular` (stored), `self`. Each row also
 ## Summaries, search, guardrails
 
 - Summaries: any period (default the last `DEFAULT_DAYS_BACK`=7 days; `hours=3` for "the last 3 hours"), optional `sender` / `space`. Scopes: `all` (default) or `held` (only messages that didn't notify). Kind `on_demand` only (focus-session and 23:59 summaries were removed). Download as `.txt` / `.docx`.
-- Search: the AI picks words (both languages) → `shared/search.py` locally (🟡). `answer_from_messages` sends only the matches to the AI (🔴). Searches and summaries fetch older history first if needed.
+- Language: English first, maybe French later (D-26).
+- Search: the AI picks words → SQLite FTS5 index `messages_fts` locally (`shared/search.py`, 🟡). `answer_from_messages` sends only the matches to the AI (🔴). Searches and summaries fetch older history first if needed.
 - Guardrails (D-23): off-topic → fixed reply; `AI_MAX_PER_HOUR`=20 / `AI_MAX_PER_DAY`=100 (one question = one request; quick commands never count); a chat topic keeps 5 follow-ups / 30 minutes; `AI_MAX_MESSAGES`=200.
 - Retention: live messages `RETENTION_DAYS`=7, fetched ones `FETCHED_TTL_HOURS`=24.
 

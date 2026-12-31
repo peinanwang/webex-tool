@@ -58,3 +58,15 @@ Why not FTS5 after all (decision D-24): FTS5's default tokenizer treats a run of
 | Embeddings (semantic) | Usually | Yes, every message (or a local model) | An embedding per message |
 
 **Go deeper:** "query expansion", "SQLite FTS5 trigram tokenizer", "BM25", "hybrid search".
+
+## Update 2026-12-31 (later): switched to FTS5 (D-26)
+
+Once the product became English-first, the reason against FTS5 (Chinese words) went away. How it's set up in `shared/db.py`:
+
+- **Virtual table** (虚拟表): `CREATE VIRTUAL TABLE messages_fts USING fts5(text, content='messages', ...)`. It looks like a table but is an index. `content='messages'` = "external content": the index doesn't store the text again, it reads it from `messages` by `rowid`.
+- **Triggers** (触发器) on `messages` add, remove, or update index entries whenever a row is inserted, deleted (retention), or its text changes. The index is also rebuilt at every start, which takes milliseconds at our size and repairs it if rowids ever changed (a migration, a `VACUUM`).
+- **Tokenizer** (分词器) `porter unicode61 remove_diacritics 2`: split on spaces and punctuation, lower-case, drop accents, then reduce each English word to its stem (released → releas). The query goes through the same steps, so `release` finds `released`.
+- **Query**: each term the AI picked becomes a quoted phrase, joined with `OR`: `"tax app" OR "release"`. Quoting also means characters like `-` `*` `:` are plain text, not query syntax.
+- **Ranking** with `bm25()`: a message scores higher when it contains more of the terms, and when the terms are rare in the whole collection (a message with "PostgreSQL" beats one with "update").
+
+Limits: Porter only knows English; French gets accent folding but not word forms. Keyword rules still use the simple whole-word matcher, so a rule "release" won't fire on "released" yet.

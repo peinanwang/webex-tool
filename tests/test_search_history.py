@@ -1,7 +1,8 @@
 """Search, on-demand history fetch, summary filters and privacy (D-23).
 
 Use cases:
-- "Who talked about the tax app progress?" → local search with AI-picked words, nothing sent to the AI.
+- "Who talked about the tax app progress?" → local full-text search (FTS5, D-26) with AI-picked words,
+  nothing sent to the AI. Word forms match (release / released), accents don't matter (French).
 - "What did the Tax App space discuss last month?" → older messages fetched from Webex, then searched.
 - "What happened in the last 3 hours?" / "What did Bob say?" → summaries narrowed by time, person, space.
 - "Never send the HR space to the AI" → excluded spaces; emails and numbers redacted.
@@ -26,23 +27,51 @@ def week(tmp_db):
             ("m2", "carol@x.com", "Carol Diaz", "Tax App", "updated the taxation release checklist", ago(days=1)),
             ("m3", "carol@x.com", "Carol Diaz", "Random", "lunch anyone?", ago(hours=1)),
             ("m4", "dana@x.com", "Dana Lee", "HR", "salary review for erin@x.com, call +1 415 555 0100", ago(hours=3)),
-            ("m5", "bob@x.com", "Bob Chen", "Random", "报税 app 的进度表我更新了", ago(days=2)),
+            ("m5", "bob@x.com", "Bob Chen", "Random", "la déclaration d'impôts de l'app est prête", ago(days=2)),
             ("m6", "erin@x.com", "Erin Wu", "Team", "the product demo is ready", ago(days=3))]
     for id, email, name, room, text, created in rows:
         db.insert_message(make_message(id, email=email, name=name, room=room, text=text, created=created))
     return rows
 
 
-def test_search_scores_by_words_matched_and_handles_chinese(week):
-    found = search.find("tax app, taxation, 报税, release", ago(days=7), ago(seconds=0))
+def test_search_ranks_messages_with_more_terms_first(week):
+    found = search.find("tax app, taxation, impot, release", ago(days=7), ago(seconds=0))
     ids = [m["id"] for m in found["messages"]]
-    assert ids[0] == "m2"                      # "taxation" + "release": two words beat one
-    assert set(ids) == {"m1", "m2", "m5"}      # 2-character Chinese words work too
-    assert "m6" not in ids                     # "app" isn't a word we asked for; "product" ≠ "prod"
+    assert ids[0] == "m2" and found["messages"][0]["matched"] == ["taxation", "release"]  # two terms beat one
+    assert set(ids) == {"m1", "m2", "m5"}      # "impot" finds "impôts": accents and plurals don't matter
+    assert "m6" not in ids                     # "app" alone isn't a term we asked for; "product" ≠ "prod"
+
+
+def test_search_matches_word_forms_and_phrases(tmp_db):
+    """UC-3: the AI says "release"; Carol wrote "released". "tax app" is a phrase, not two loose words."""
+    for id, text in (("r1", "we released the build yesterday"), ("r2", "releasing tomorrow"),
+                     ("r3", "the app for tax season"), ("r4", "Tax-App: done")):
+        db.insert_message(make_message(id, text=text, created=ago(hours=1)))
+    def ids(words):
+        return {m["id"] for m in search.find(words, ago(days=1), ago(seconds=0))["messages"]}
+    assert ids("release") == {"r1", "r2"}
+    assert ids("tax app") == {"r4"}            # in this order; punctuation between is fine
+    assert ids('prod: "down" (*') == set()     # query syntax characters are just text, no error
+
+
+def test_search_index_follows_deletes_and_retention(tmp_db):
+    db.insert_message(make_message("old", text="outage in the old days", created=ago(days=30)))
+    db.insert_message(make_message("new", text="outage today", created=ago(hours=1)))
+    assert {m["id"] for m in search.find("outage", ago(days=60), ago(seconds=0))["messages"]} == {"old", "new"}
+    db.delete_messages_before(ago(days=7))
+    assert {m["id"] for m in search.find("outage", ago(days=60), ago(seconds=0))["messages"]} == {"new"}
+    db.init_db()  # a restart rebuilds the index; results stay the same
+    assert search.find("outage", ago(days=60), ago(seconds=0))["total"] == 1
+
+
+def test_search_without_fts5_falls_back_to_a_scan(week, monkeypatch):
+    monkeypatch.setattr(db, "HAS_FTS", False)
+    found = search.find("taxation, release", ago(days=7), ago(seconds=0))
+    assert [m["id"] for m in found["messages"]] == ["m2"]
 
 
 def test_search_tool_lists_locally_and_says_nothing_was_sent(week):
-    out = tools.call("search_messages", {"words": "tax app, 报税", "space": "Tax App"})
+    out = tools.call("search_messages", {"words": "tax app, impot", "space": "Tax App"})
     assert out["data"]["count"] == 1 and "nothing was sent to the AI" in out["display"]
 
 
