@@ -421,8 +421,13 @@ def fts_query(terms: list[str]) -> str:
 
 def search_messages_fts(terms: list[str], start_utc: str | None = None, end_utc: str | None = None,
                         sender: str = "", space: str = "", limit: int = 20) -> tuple[list[dict], int]:
-    """Messages containing any of these terms, best first (BM25), with the terms each one matched.
-    Returns (rows, how many matched in total)."""
+    """Messages containing any of these terms, best first, with the terms each one matched.
+    Returns (rows, how many matched in total).
+
+    Ranking (simple on purpose): 1. how many of the terms a message contains, 2. BM25 (rarer words and
+    shorter messages score better), 3. newest. So "tax app release slips" beats a message that only
+    says "taxation", even though "taxation" is a rarer word.
+    """
     query = fts_query(terms)
     if not query:
         return [], 0
@@ -432,27 +437,25 @@ def search_messages_fts(terms: list[str], start_utc: str | None = None, end_utc:
         if value:
             where.append(clause)
             params += [value] if "created" in clause else [f"%{value}%"] * clause.count("?")
-    base = f"FROM messages_fts JOIN messages m ON m.rowid = messages_fts.rowid WHERE {' AND '.join(where)}"
     with connect() as conn:
-        total = conn.execute(f"SELECT COUNT(*) {base}", params).fetchone()[0]
-        # bm25(): lower is better. It rewards rare words and messages that contain more of the terms.
+        # All matches with their BM25 score (lower = better). A user has thousands of messages, not millions.
         rows = [dict(r) for r in conn.execute(
-            f"SELECT m.*, m.rowid AS _rowid {base} ORDER BY bm25(messages_fts), m.created DESC LIMIT ?",
-            params + [limit])]
-        # Which terms each result matched (shown to the user): one small query per term, limited to
-        # these rows. Uses the index, so "release" also counts a message that says "released".
-        ids = [r["_rowid"] for r in rows]
-        matched: dict[int, list[str]] = {i: [] for i in ids}
-        if ids:
-            marks = ",".join("?" * len(ids))
-            for term in terms:
-                for (rowid,) in conn.execute(
-                        f"SELECT rowid FROM messages_fts WHERE messages_fts MATCH ? AND rowid IN ({marks})",
-                        [fts_query([term])] + ids):
-                    matched[rowid].append(term)
+            "SELECT m.*, m.rowid AS _rowid, bm25(messages_fts) AS _score "
+            "FROM messages_fts JOIN messages m ON m.rowid = messages_fts.rowid "
+            f"WHERE {' AND '.join(where)} LIMIT 5000", params)]
+        # Which terms each message contains: one index lookup per term. Uses the index, so "release"
+        # also counts a message that says "released".
+        has: dict[str, set[int]] = {
+            term: {r[0] for r in conn.execute("SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?",
+                                              [fts_query([term])])}
+            for term in terms}
     for r in rows:
-        r["matched"] = matched[r.pop("_rowid")]
-    return rows, total
+        r["matched"] = [t for t in terms if r["_rowid"] in has[t]]
+    rows.sort(key=lambda r: r["created"], reverse=True)                  # 3. newest
+    rows.sort(key=lambda r: (-len(r["matched"]), r["_score"]))          # 1. more terms, 2. BM25 (stable sort)
+    for r in rows:
+        del r["_rowid"], r["_score"]
+    return rows[:limit], len(rows)
 
 
 def query_messages_any(terms: list[str], start_utc: str | None = None, end_utc: str | None = None,

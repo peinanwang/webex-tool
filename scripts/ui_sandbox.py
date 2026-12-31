@@ -46,7 +46,7 @@ DAYS_IN_WEBEX = 21
 SCENARIOS = [
     ("1  Catch up", "what happened in the last 3 hours?   ·   /summary 3h"),
     ("2  One person / space", "what did Bob say this week?   ·   summarize the Tax App space"),
-    ("3  Find messages", "who talked about the tax app progress?   ·   /search tax app, taxation, release"),
+    ("3  Find messages", "who talked about the tax app progress?   ·   /search tax app, taxation, release   ·   /search budget in:\"Tax App\" 3w"),
     ("4  Written answer", "so what's the status of the tax app release?"),
     ("5  Older history", "what did the Tax App space discuss two weeks ago?   (fetched from 'Webex')"),
     ("6  Notify", "notify me when Erin writes   ·   watch for the word outage"),

@@ -18,9 +18,9 @@ _Couldn't fetch older messages from Webex ({{ fetched.error }}), so this only co
 
 {% endif %}
 {% if count == 0 %}
-No messages found{% if terms %} with {{ terms | join(", ") }}{% endif %} ({{ period }}).
+No messages found{% if terms %} with {{ terms | join(", ") }}{% endif %}{{ " from " ~ filters.get("sender") if filters and filters.get("sender") }}{{ " in " ~ filters.get("space") if filters and filters.get("space") }} ({{ period }}).
 {% else %}
-**{{ count }}{% if total > count %} of {{ total }}{% endif %} message{{ "" if total == 1 else "s" }}**{% if terms %} about {{ terms | join(", ") }}{% endif %} ({{ period }}):
+**{{ count }}{% if total > count %} of {{ total }}{% endif %} message{{ "" if total == 1 else "s" }}**{% if terms %} about {{ terms | join(", ") }}{% endif %}{{ " from " ~ filters.get("sender") if filters and filters.get("sender") }}{{ " in " ~ filters.get("space") if filters and filters.get("space") }} ({{ period }}):
 {% for m in messages %}
 - {{ m.time }} · **{{ m.sender }}**{% if not m.is_direct %} in {{ m.space }}{% endif %}: {{ m.text | truncate(160) }}{% if m.category == "self" %} _(you)_{% endif %}
 

@@ -149,5 +149,6 @@ The AI turns the question into words (both languages); `shared/search.py` finds 
 - Messages, prompts and examples assume English. French may be added later; nothing else is planned.
 - `messages_fts` is an FTS5 index over `messages.text` (external content, kept in step by triggers, rebuilt at every start). Tokenizer `porter unicode61 remove_diacritics 2`: English word forms match each other (release / released / releasing), accents are ignored (impôts = impots). Each AI-picked term is a quoted phrase; results are ranked by BM25 (more terms and rarer terms first), then newest.
 - Keyword rules keep their own matcher (`shared/rules.py`: whole words, optional plural) for now; making rules match word forms like search does is a later step.
+- Ranking: first by how many of the terms a message contains, then BM25, then newest (BM25 alone ranked a single rare word above a message with two of the terms).
 - Fallback: if a SQLite build has no FTS5, search scans with `LIKE` as in D-24.
 *Why:* D-24 avoided FTS5 only because its tokenizers miss Chinese words. With English (and French) that problem is gone, and a ready-made index gives word forms, phrase matching and better ranking for free. Porter is an English stemmer: French words get accent folding and whole-word matching, but not French word forms (that would need a French tokenizer if French becomes important).

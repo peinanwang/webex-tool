@@ -71,19 +71,41 @@ def _slash_autoreply(arg: str):
     return _out(tools.call("add_auto_reply", {"reply": arg}))
 
 
+# Filters that /search and /summary understand, anywhere in the text:
+#   from:carol   in:"Tax App"   3h / 2d / 3w (the last N hours, days, weeks)   today
+_FILTER = re.compile(r'(?<!\S)(?:(from|in):(?:"([^"]+)"|(\S+))|(\d+(?:\.\d+)?)([hdw])|(today))(?!\S)', re.I)
+
+
+def _filters(arg: str) -> tuple[dict, str]:
+    """'release from:carol in:"Tax App" 2w' → ({'sender': 'carol', 'space': 'Tax App', 'hours': 336}, 'release')."""
+    found: dict = {}
+    for key, quoted, plain, number, unit, today in _FILTER.findall(arg):
+        if key:
+            found["sender" if key.lower() == "from" else "space"] = quoted or plain
+        elif number:
+            found["hours"] = float(number) * {"h": 1, "d": 24, "w": 168}[unit.lower()]
+        elif today:
+            found["start"] = datetime.now().date().isoformat()
+    return found, " ".join(_FILTER.sub(" ", arg).split())
+
+
+def _slash_search(arg: str):
+    """/search release, blockers from:carol in:"Tax App" 2w"""
+    filters, words = _filters(arg)
+    if not words and not filters:
+        return _usage("/search")
+    return _out(tools.call("search_messages", {"words": words, **filters}))
+
+
 def _slash_summary(arg: str):
-    """/summary (last 7 days) · /summary 3h (last 3 hours) · /summary today · /summary held"""
-    arg = arg.strip().lower()
-    hours = re.fullmatch(r"(\d+(?:\.\d+)?)\s*h", arg)
-    if hours:
-        return _out(tools.call("summarize", {"hours": float(hours.group(1))}))
-    if arg == "today":
-        return _out(tools.call("summarize", {"start": datetime.now().date().isoformat()}))
-    if arg in ("held", "quiet"):
-        return _out(tools.call("summarize", {"scope": "held"}))
-    if arg in ("", "all", "week"):
-        return _out(tools.call("summarize", {}))
-    return _usage(f"/summary {arg}")
+    """/summary (last 7 days) · /summary 3h · /summary today · /summary held · /summary from:bob 2w · in:Random"""
+    filters, rest = _filters(arg)
+    rest = rest.lower()
+    if rest in ("held", "quiet"):
+        filters["scope"] = "held"
+    elif rest not in ("", "all", "week"):
+        return _usage(f"/summary {arg}")
+    return _out(tools.call("summarize", filters))
 
 
 # Slash commands: instant, free, and they work when the AI is down. The text after the command is
@@ -99,7 +121,7 @@ SLASH_COMMANDS = {
     "/topic": lambda arg: _out(tools.call("watch", {"text": arg, "kind": "topic"}) if arg else tools.call("list_watches")),
     "/summary": _slash_summary,
     "/autoreply": _slash_autoreply,
-    "/search": lambda arg: _out(tools.call("search_messages", {"words": arg})) if arg else _usage("/search"),
+    "/search": _slash_search,
     "/pending": lambda arg: _out(tools.call("pending_replies")),
     "/privacy": lambda arg: _out(tools.call("get_privacy")),
     "/exclude": lambda arg: _out(tools.call("set_space_excluded", {"space": arg})) if arg else _usage("/exclude"),

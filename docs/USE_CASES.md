@@ -110,7 +110,7 @@ flowchart TB
 ## 3. Find messages 🟡 / 🟢
 
 *Situation:* "someone mentioned the tax app schedule, who was it?"
-**Say:** "who talked about the tax app progress?" The AI only turns your question into words to look for, key terms and synonyms: `tax app, taxation, progress, release` 🟡. The search itself uses SQLite's full-text index: "release" also finds "released", accents don't matter, best matches first. **Or:** `/search tax app, taxation, release` 🟢.
+**Say:** "who talked about the tax app progress?" The AI only turns your question into words to look for, key terms and synonyms: `tax app, taxation, progress, release` 🟡. The search itself uses SQLite's full-text index: "release" also finds "released", accents don't matter, best matches first (messages with more of the words, then rarer words, then newest). **Or:** `/search tax app, taxation, release` 🟢, narrowed with `from:carol`, `in:"Tax App"`, `3h` / `2d` / `3w` or `today` (also fetches older history), e.g. `/search budget in:"Tax App" 3w`. Test: `tests/test_search_history.py`.
 **You see:** the matching messages, best matches first (the more of the words a message has, the higher), with who, where and when. "Nothing was sent to the AI."
 **Why not semantic search?** It would need every message sent to an AI service (embeddings) or a local model (ruled out, D-17). Asking the AI for synonyms gets most of the benefit with no message leaving the computer. See D-26.
 **Tests:** `test_search_scores_by_words_matched_and_handles_chinese`, `test_search_tool_lists_locally_and_says_nothing_was_sent`.

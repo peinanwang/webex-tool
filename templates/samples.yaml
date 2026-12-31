@@ -292,7 +292,7 @@ chat/messages_list.md:
   count: 2
   total: 2
   terms: [tax app, taxation, impot]
-  filters: {}
+  filters: {space: Tax App}
   fetched: {spaces: [Tax App], fetched: 38, capped: false, error: ""}
   messages:
     - {time: "Dec 30 14:02", sender: Bob Chen, space: Tax App, is_direct: false, text: "Tax app beta slips to Jan 15, QA found two blockers.", category: regular, matched: [tax app]}

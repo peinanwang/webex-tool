@@ -10,7 +10,7 @@
 - "never send the HR space to the AI" · "what's my profile?"
 
 **Quick commands** (instant, work even without AI, nothing is sent to the AI):
-- `/search <words>` find messages · `/pending` waiting for your answer · `/status` today at a glance
+- `/search <words>` find messages (add `from:carol`, `in:"Tax App"`, `3h` / `2d` / `3w`, `today`; also works with `/summary`) · `/pending` waiting for your answer · `/status` today at a glance
 - `/summary` last 7 days · `/summary 3h` last 3 hours · `/summary today` · `/summary held` only quiet ones
 - `/rules` all rules · `/rule off 3` · `/rule on 3` · `/rule delete 3`
 - `/watch` your keywords · `/watch <word>` notify me about it · `/unwatch <word>` · `/topic <subject>` (the AI picks keywords once)

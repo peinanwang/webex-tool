@@ -54,6 +54,18 @@ def test_search_matches_word_forms_and_phrases(tmp_db):
     assert ids('prod: "down" (*') == set()     # query syntax characters are just text, no error
 
 
+def test_search_ranks_more_terms_above_a_rare_word(tmp_db):
+    """UC-3: a message with two of the terms beats one with a single rare term (BM25 alone would flip them)."""
+    for i in range(5):
+        db.insert_message(make_message(f"n{i}", text=f"tax app standup notes {i}", created=ago(hours=5 + i)))
+    db.insert_message(make_message("rare", text="taxation", created=ago(hours=1)))
+    db.insert_message(make_message("both", text="QA found blockers in the tax app, the release may slip to Jan 15",
+                                   created=ago(hours=2)))
+    found = search.find("tax app, taxation, release", ago(days=1), ago(seconds=0))
+    assert found["messages"][0]["id"] == "both" and found["messages"][0]["matched"] == ["tax app", "release"]
+    assert found["total"] == 7
+
+
 def test_search_index_follows_deletes_and_retention(tmp_db):
     db.insert_message(make_message("old", text="outage in the old days", created=ago(days=30)))
     db.insert_message(make_message("new", text="outage today", created=ago(hours=1)))
@@ -155,3 +167,25 @@ def test_fetched_messages_expire(webex_history, monkeypatch):
     db.insert_message(make_message("live1", created=ago(hours=1)))
     scheduler.prune_old_messages()
     assert db.get_message("old3") is None and db.get_message("live1")
+
+
+def test_search_quick_command_with_filters(week, monkeypatch):
+    """UC-3 with no AI: /search words from:person in:space and a period, all typed."""
+    from shared import agent
+    assert agent._filters('release from:carol in:"Tax App" 2w') == (
+        {"sender": "carol", "space": "Tax App", "hours": 336.0}, "release")
+    assert agent._filters("blockers 3h today")[0]["hours"] == 3.0
+    calls = []
+    monkeypatch.setattr(agent.tools, "call", lambda name, args=None: calls.append((name, args)) or {"data": {}, "display": "ok"})
+    agent.reply('/search taxation, release from:carol in:"Tax App" 2d')
+    agent.reply("/summary from:bob 2w")
+    agent.reply("/summary 3h")
+    assert calls == [("search_messages", {"words": "taxation, release", "sender": "carol", "space": "Tax App", "hours": 48.0}),
+                     ("summarize", {"sender": "bob", "hours": 336.0}),
+                     ("summarize", {"hours": 3.0})]
+
+
+def test_search_quick_command_finds_filtered_messages(week):
+    from shared import agent
+    reply, _ = agent.reply("/search tax app, taxation, release from:carol")
+    assert "updated the taxation release checklist" in reply and "Tax app beta slips" not in reply

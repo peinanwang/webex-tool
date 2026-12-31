@@ -78,7 +78,7 @@ These run instantly and deterministically, even if the LLM is down or out of quo
 |---|---|
 | `/help` | Lists what the assistant can do (`templates/chat/help.md`) |
 | `/status` | `get_status()` |
-| `/search <words>` | `search_messages(words=…)` |
+| `/search <words> [from:x] [in:"space"] [3h\|2d\|3w\|today]` | `search_messages(words=…, sender, space, hours, start)` |
 | `/pending` | `pending_replies()` |
 | `/privacy` · `/exclude <space>` · `/include <space>` | `get_privacy()` · `set_space_excluded(space)` · `set_space_excluded(space, false)` |
 | `/new` | Start a new chat topic (the "New chat" button) |
