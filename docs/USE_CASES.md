@@ -12,6 +12,67 @@ What Webex Assist is for, one situation at a time. Use this page for the report 
 **The sandbox world:** you work on the **Tax App** project. Erin is your manager, Bob the PM, Carol an engineer, Dana in HR, and "Monitor Bot" posts alerts all day. Spaces: Tax App, Random, All Company, HR, and 1:1 chats. Three days of messages are on the computer; older ones (up to three weeks back) are only in the fake Webex.
 **Sandbox rules already set:** notify for Erin · notify for @mentions · notify for "outage, prod down" · mute Monitor Bot · mute Random · HR excluded from the AI.
 
+## The use cases at a glance
+
+Who uses what, grouped by goal. Colors: 🟢 local · 🟡 the AI sees only your words · 🔴 matching messages go to the AI. More pictures (architecture, privacy, message flow, a chat question step by step): [diagrams.md](diagrams.md).
+
+```mermaid
+flowchart TB
+    USER(["👤 You"])
+    COLL(["👥 Colleagues"])
+    PHONE(["📱 You, on the phone"])
+
+    subgraph CATCH["Catch up"]
+        direction TB
+        UC1(["1 · Catch up after a meeting 🔴"])
+        UC2(["2 · One person or one space 🔴"])
+        UC5(["5 · Older history 🟢"])
+    end
+    subgraph FIND["Find and answer"]
+        direction TB
+        UC3(["3 · Find messages 🟡"])
+        UC4(["4 · A written answer 🔴"])
+        UC10(["10 · What do I still owe? 🟢"])
+    end
+    subgraph NOISE["Control the noise"]
+        direction TB
+        UC12(["12 · Describe what matters, get rules 🟡"])
+        UC6(["6 · Notify me about what matters 🟢"])
+        UC7(["7 · Mute one noisy sender 🟢"])
+        UC8(["8 · Mute a noisy space 🟢"])
+    end
+    subgraph AWAY["While I'm away"]
+        direction TB
+        UC9(["9 · Auto-reply until a time 🟢"])
+        UC14(["14 · Use it from the phone"])
+    end
+    subgraph SAFE["Trust (applies to everything with 🔴)"]
+        direction TB
+        UC11(["11 · Keep a space away from the AI 🟢"])
+        UC13(["13 · Guardrails 🟢"])
+    end
+
+    USER --> CATCH & FIND & NOISE & AWAY & SAFE
+    PHONE --> UC14
+    COLL -->|"messages are sorted by"| NOISE
+    COLL -->|"get answers from"| UC9
+    UC1 -.->|"may fetch"| UC5
+    UC3 -.->|"then"| UC4
+    UC12 -.->|"creates"| UC6
+    UC6 -.->|"exception"| UC7
+
+    classDef green fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef yellow fill:#fef9c3,stroke:#ca8a04,color:#713f12
+    classDef red fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+    classDef actor fill:#f3f4f6,stroke:#6b7280,color:#111827
+    class UC5,UC6,UC7,UC8,UC9,UC10,UC11,UC13 green
+    class UC3,UC12 yellow
+    class UC1,UC2,UC4 red
+    class USER,COLL,PHONE actor
+```
+
+## The list
+
 | # | Use case | Say (plain words) | Or a quick command | AI |
 |---|---|---|---|---|
 | 1 | Catch up after a meeting | "what happened in the last 3 hours?" | `/summary 3h` | 🔴 |

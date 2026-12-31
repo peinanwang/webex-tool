@@ -4,8 +4,8 @@ import { Markdown } from "../components/Markdown";
 import { copy } from "../copy";
 import { go } from "../router";
 
-// The user guide, the use cases, and how rules decide: Markdown files in docs/, rendered here.
-const PAGES = ["guide", "use-cases", "rules"] as const;
+// The user guide, the use cases, diagrams, and how rules decide: Markdown files in docs/, rendered here.
+const PAGES = ["guide", "use-cases", "diagrams", "rules"] as const;
 
 export function DocsTab({ page }: { page?: string }) {
   const current = (PAGES as readonly string[]).includes(page ?? "") ? page! : "guide";

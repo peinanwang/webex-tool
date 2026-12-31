@@ -4,7 +4,7 @@ A personal assistant for Webex that runs on your computer. It keeps a copy of yo
 
 A personal proof of concept built on free Webex accounts (it started as a hackathon project called "Webex Focus").
 
-- **What it's for, step by step**: [docs/USE_CASES.md](docs/USE_CASES.md) · **User guide**: [docs/USER_GUIDE.md](docs/USER_GUIDE.md) · **Demo script**: [docs/DEMO.md](docs/DEMO.md)
+- **What it's for, step by step**: [docs/USE_CASES.md](docs/USE_CASES.md) · **User guide**: [docs/USER_GUIDE.md](docs/USER_GUIDE.md) · **Demo script**: [docs/DEMO.md](docs/DEMO.md) · **Diagrams**: [docs/diagrams.md](docs/diagrams.md)
 - **How it works**: [docs/architecture.md](docs/architecture.md) · **How rules decide**: [docs/rule-precedence.md](docs/rule-precedence.md) · **AI tools**: [docs/ai-tools.md](docs/ai-tools.md)
 - **Check it with real accounts**: [docs/VERIFY.md](docs/VERIFY.md) · **Decisions**: [docs/decisions.md](docs/decisions.md) · **Roadmap**: [docs/PLAN.md](docs/PLAN.md)
 

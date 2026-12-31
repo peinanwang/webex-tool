@@ -91,6 +91,7 @@ def test_summary_with_filters(client):
 
 def test_docs_pages(client):
     assert "Notify" in client.get("/api/docs/rules").json()["markdown"]
+    assert "```mermaid" in client.get("/api/docs/diagrams").json()["markdown"]
     assert client.get("/api/docs/nope").status_code == 404
 
 

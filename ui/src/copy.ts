@@ -83,5 +83,5 @@ export const copy = {
     pick: "Pick a summary on the left.",
     kinds: { "": "All", on_demand: "On demand" },
   },
-  docs: { guide: "User guide", "use-cases": "Use cases", rules: "How rules decide", empty: "This page is empty." },
+  docs: { guide: "User guide", "use-cases": "Use cases", diagrams: "Diagrams", rules: "How rules decide", empty: "This page is empty." },
 };

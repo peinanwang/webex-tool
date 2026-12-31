@@ -29,7 +29,7 @@ There is no focus mode (D-22): notifications follow the rules at all times. A ch
 
 ## 3. Processes
 
-Two processes share one SQLite database (WAL mode). They never talk to each other directly.
+Two processes share one SQLite database (WAL mode). They never talk to each other directly. More pictures (the whole system on one computer, what goes to the AI, the message flow, a chat question step by step): [diagrams.md](diagrams.md).
 
 ```mermaid
 flowchart LR

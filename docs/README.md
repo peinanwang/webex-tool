@@ -18,6 +18,7 @@ Then read only what the task needs:
 | The AI assistant's tools | [`ai-tools.md`](ai-tools.md) |
 | **Use cases** (for reports and demos: what to say, what you see, what the AI sees, which test) | [`USE_CASES.md`](USE_CASES.md) |
 | The user guide (also shown in the app's Docs tab) | [`USER_GUIDE.md`](USER_GUIDE.md) |
+| **Diagrams** for reports and demos (architecture, what goes to the AI, message flow, a chat question, a demo day, code map; also in the Docs tab) | [`diagrams.md`](diagrams.md) |
 | Hands-on checks with real accounts | [`VERIFY.md`](VERIFY.md), demo script in [`DEMO.md`](DEMO.md) |
 | The v2 web UI design (Triage / Templates tabs, focus switch; superseded) | [`archive/v2/ui.md`](archive/v2/ui.md) |
 | Concepts explained (networking, OAuth, desktop apps, search, …) | [`learn/`](learn/) |
@@ -41,6 +42,7 @@ docs/
 ├── phases/            ← detail for each phase
 ├── USE_CASES.md       ← every use case with its AI mark, sandbox steps, and test
 ├── USER_GUIDE.md      ← for users; rendered in the app's Docs tab
+├── diagrams.md        ← Mermaid diagrams (architecture, privacy, flows, use-case map in USE_CASES.md)
 ├── ai-tools.md · VERIFY.md · DEMO.md · webex-mcp-analysis.md
 └── archive/           ← superseded docs (don't update)
 ```

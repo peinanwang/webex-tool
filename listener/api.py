@@ -288,7 +288,7 @@ def create_summary(body: SummaryBody):
 
 # --- docs (the Docs tab: the user guide and the use cases, rendered from Markdown) ---
 
-DOC_PAGES = {"guide": "USER_GUIDE.md", "use-cases": "USE_CASES.md", "rules": "rule-precedence.md"}
+DOC_PAGES = {"guide": "USER_GUIDE.md", "use-cases": "USE_CASES.md", "diagrams": "diagrams.md", "rules": "rule-precedence.md"}
 
 
 @router.get("/docs/{name}")
