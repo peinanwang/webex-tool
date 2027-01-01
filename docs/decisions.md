@@ -156,3 +156,19 @@ The AI turns the question into words (both languages); `shared/search.py` finds 
 ### D-27 · 2026-12-31 · Active
 **Remove the MCP server (`mcp_server/`) and the minimal version (`mini/`). Supersedes D-1 and D-15; D-8 now means "one tool registry shared by the agent and the UI API".**
 *Why:* neither is part of the product. The MCP server was a test bench for the tools before the in-app assistant existed; the assistant, the sandbox and the tests now cover that. `mini/` still had focus mode (removed in D-22) and would need a second copy of every change. Fewer parts make the repository easier to take to another machine and to understand. Both are in the git history if ever needed.
+
+### D-28 · 2027-01-01 · Proposed (built on branch `claude/fix-privacy-and-missed-messages`, waiting for review)
+**Tool results that contain message text are shown by the app and never returned to the model.**
+- `search_messages`, `pending_replies`, `mark_message` and `answer_from_messages` return a `for_ai` part: a one-line note (how many messages, the words searched) and up to 5 opaque message ids. The model gets only that; the app shows `display` itself.
+- `chat_messages.ai_text` stores the same note, so later questions in the chat don't send the listed messages either. This also covers `/search` and `/pending`.
+- Corrected messages used as AI examples now follow the excluded-spaces and redaction rules.
+*Why:* the tool loop sent every result back to the model. A plain-language search therefore sent the found messages, unredacted and including excluded spaces, while the reply said "nothing was sent to the AI". This broke D-23.
+*Trade-off:* the model can't comment on a list it didn't read. A question that needs the text goes through `answer_from_messages`, which filters, redacts, and says what was sent.
+*Alternatives:* redact the results and still send them (simpler, but search would no longer be 🟡).
+
+### D-29 · 2027-01-01 · Proposed (same branch)
+**Polling reads everything since the cursor, retries failures, and never auto-replies to old messages.**
+- It pages back until it reaches the space's cursor (limit: about 5,000 messages per space, with a warning in the log), and asks for all rooms when more than 50 were active.
+- The cursor moves one message at a time. A failed message is retried on the next pass and skipped after 5 attempts.
+- Auto-replies only answer messages less than 10 minutes old (`MAX_AGE_MINUTES`).
+*Why:* only the newest 50 messages per space were read after a break, and the cursor then jumped past the rest. Reading all of them would also have sent late auto-replies to everyone who wrote while the laptop was off.

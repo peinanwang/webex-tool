@@ -22,32 +22,72 @@ last_ok_at: str | None = None
 last_error: str | None = None
 
 
+PAGE = 50              # rooms / messages asked for on a normal pass
+MAX_CATCH_UP_PAGES = 50  # of 100 messages per space: a safety limit after a very long break
+MAX_ATTEMPTS = 5       # a message that keeps failing is skipped after this many passes
+_attempts: dict[str, int] = {}
+
+
+def _active_rooms(last_pass: str) -> list[dict]:
+    """Rooms, most recently active first. If even the last one on the page was active since the previous
+    pass (the laptop was off for a while), there may be more: ask for all of them."""
+    rooms = wx.list_rooms(max_items=PAGE)
+    if len(rooms) >= PAGE and rooms[-1].get("lastActivity", "") > last_pass:
+        rooms = wx.list_rooms(max_items=1000)
+    return rooms
+
+
+def _messages_since(room: dict, cursor: str) -> list[dict]:
+    """Every message after `cursor`, oldest first. Webex returns one page at a time, newest first, so page
+    back until we reach the cursor; stopping after one page would lose the older ones for good."""
+    batch = wx.list_messages(room["id"], max_items=PAGE)
+    found = {m["id"]: m for m in batch if m["created"] > cursor}
+    pages = 0
+    while batch and batch[-1]["created"] > cursor:
+        if pages >= MAX_CATCH_UP_PAGES:
+            log(f"[warn] too many new messages in {room.get('title') or room['id']}: the oldest were not read")
+            break
+        batch = wx.list_messages_before(room["id"], batch[-1]["created"], 100)
+        found.update({m["id"]: m for m in batch if m["created"] > cursor})
+        pages += 1
+    return sorted(found.values(), key=lambda m: m["created"])
+
+
+def _give_up(msg: dict, exc: Exception) -> bool:
+    """Count a failure. False = try again on the next pass; True = it failed too often, skip it."""
+    count = _attempts[msg["id"]] = _attempts.get(msg["id"], 0) + 1
+    log(f"[error] message {msg['id']} (attempt {count} of {MAX_ATTEMPTS}): {exc}")
+    return count >= MAX_ATTEMPTS
+
+
 def poll_once() -> int:
-    """One pass over recently active rooms. Returns how many new messages were found."""
+    """One pass over recently active rooms. Returns how many new messages were handled."""
     started_at = kv_get("poll_started_at")
     if not started_at:
         started_at = now_webex_utc()
         kv_set("poll_started_at", started_at)
 
-    found = 0
-    for room in wx.list_rooms(max_items=50):
+    handled, all_ok = 0, True
+    rooms = _active_rooms(kv_get("poll_last_activity") or started_at)
+    for room in rooms:
         cursor = kv_get(f"poll_cursor:{room['id']}") or started_at
         # Rooms come sorted by last activity, so once one is older than its cursor we could stop,
         # but cursors differ per room; checking each is cheap and simpler to reason about.
         if room.get("lastActivity", "") <= cursor:
             continue
-
-        newest_first = wx.list_messages(room["id"], max_items=50)
-        new = [m for m in newest_first if m["created"] > cursor]
-        for msg in reversed(new):  # oldest first, so the log reads in order
+        for msg in _messages_since(room, cursor):
             try:
                 process_message(msg["id"], msg)
             except Exception as exc:
-                log(f"[error] message {msg['id']}: {exc}")
-        if new:
-            kv_set(f"poll_cursor:{room['id']}", new[0]["created"])
-            found += len(new)
-    return found
+                if not _give_up(msg, exc):
+                    all_ok = False
+                    break  # keep the cursor before this message, so the next pass starts with it
+            _attempts.pop(msg["id"], None)
+            kv_set(f"poll_cursor:{room['id']}", msg["created"])
+            handled += 1
+    if rooms and all_ok:
+        kv_set("poll_last_activity", rooms[0].get("lastActivity", "") or started_at)
+    return handled
 
 
 async def poll_forever() -> None:

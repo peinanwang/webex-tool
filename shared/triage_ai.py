@@ -48,9 +48,14 @@ def enabled() -> bool:
     return config.AI_TRIAGE and llm.is_configured()
 
 
+def _examples(rows: list[dict]) -> list[dict]:
+    """Corrected messages as examples for the AI: excluded spaces left out, text redacted (D-23, D-28)."""
+    return [_example(r) for r in privacy.allowed(rows)[0]]
+
+
 def _example(row: dict) -> dict:
     return {"sender": row.get("person_name") or row.get("person_email"), "space": row.get("room_title"),
-            "text": (row.get("text") or "")[:300], "label": row["label"]}
+            "text": privacy.redact((row.get("text") or "")[:300]), "label": row["label"]}
 
 
 def classify(message: dict, profile: str | None = None, examples: list[dict] | None = None,
@@ -59,7 +64,7 @@ def classify(message: dict, profile: str | None = None, examples: list[dict] | N
     if privacy.is_excluded(message.get("room_title") or ""):
         return None  # excluded spaces never go to the AI (D-23)
     profile = profile or get_profile()
-    examples = [_example(r) for r in (examples if examples is not None else db.labeled_examples(10))]
+    examples = _examples(examples if examples is not None else db.labeled_examples(10))
     topics = topic_rules if topic_rules is not None else [
         r for r in db.list_rules(enabled_only=True) if r["match_type"] == "topic"]
     system = render("prompts/triage.md", profile=profile, examples=examples,
@@ -108,7 +113,7 @@ def explain() -> dict | None:
     rules = [{"category": r["category"], "match_type": r["match_type"], "value": r["value"]}
              for r in db.list_rules(enabled_only=True)]
     system = render("prompts/explain_profile.md", profile=get_profile(), rules=rules,
-                    examples=[_example(r) for r in db.labeled_examples(20)])
+                    examples=_examples(db.labeled_examples(20)))
     try:
         return llm.extract(system, "Explain how you decide what is urgent for me.", "submit_explanation",
                            "Record your explanation of the user's priorities.", EXPLAIN_SCHEMA)

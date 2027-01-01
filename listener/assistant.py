@@ -35,8 +35,8 @@ def start_reply(text: str, note: str = "") -> None:
 
 def _reply(text: str, note: str = "") -> None:
     try:
-        markdown, cards = agent.reply(text)
+        out = agent.answer(text)
     except Exception as exc:  # agent.reply shouldn't raise, but never leave A without an answer
         log(f"[error] assistant reply failed: {exc!r}")
-        markdown, cards = render("chat/error.md", message=str(exc)), []
-    post(f"{note}\n\n{markdown}" if note else markdown, role="assistant", cards=cards)
+        out = agent.Answer(render("chat/error.md", message=str(exc)), [])
+    post(f"{note}\n\n{out.markdown}" if note else out.markdown, role="assistant", cards=out.cards, ai_text=out.ai_text)

@@ -14,6 +14,7 @@ listener/api.py); reply() itself only computes it.
 
 import json
 import re
+from dataclasses import dataclass
 from datetime import datetime
 
 from shared import config, db, llm, tools, topics
@@ -24,8 +25,15 @@ from shared.timeutil import now_webex_utc, parse_webex
 MAX_TOOL_RESULT_CHARS = 6000
 
 
-def _out(outcome: dict) -> tuple[str, list]:
-    return outcome["display"], outcome.get("cards", [])
+@dataclass
+class Answer:
+    markdown: str              # what the user sees
+    cards: list
+    ai_text: str | None = None  # what later AI questions may see of it; None = the same text (D-28)
+
+
+def _out(outcome: dict) -> tuple[str, list, str | None]:
+    return outcome["display"], outcome.get("cards", []), (outcome.get("for_ai") or {}).get("note")
 
 
 def _usage(command: str) -> tuple[str, list]:
@@ -157,32 +165,65 @@ def _history() -> list[dict]:
     # Only the current chat topic (D-23): follow-ups work, old conversations aren't sent again.
     turns = db.list_chat(limit=config.AGENT_HISTORY_TURNS, roles=("user", "assistant"), topic_id=db.current_topic_id())
     turns = [t for t in turns if not (t["role"] == "user" and t["text"].startswith("/"))]
-    return [{"role": t["role"], "content": t["text"]} for t in turns]
+    # Replies that listed messages keep a text-free note in ai_text; that's all the model gets (D-28).
+    return [{"role": t["role"], "content": t["text"] if t["ai_text"] is None else t["ai_text"]} for t in turns]
 
 
 def _tool_message(call_id: str, outcome: dict) -> dict:
-    payload = {k: outcome.get(k) for k in ("display", "data", "error") if outcome.get(k) is not None}
+    """The tool result the model sees. Results with message text send only `for_ai` (D-28)."""
+    payload = outcome.get("for_ai") or {k: outcome.get(k) for k in ("display", "data", "error")
+                                        if outcome.get(k) is not None}
     content = json.dumps(payload, default=str, ensure_ascii=False)
     if len(content) > MAX_TOOL_RESULT_CHARS:
         content = content[:MAX_TOOL_RESULT_CHARS] + "… (truncated)"
     return {"role": "tool", "tool_call_id": call_id, "content": content}
 
 
+def _shown_directly(outcomes: list[tuple[str, dict]]) -> Answer | None:
+    """If the last tools returned message text, the app shows their `display` itself: the model never saw
+    the text, so it can't repeat it. A search that only led to another such tool (search → answer,
+    search → mark) is left out. Returns None when the model's own words should be shown."""
+    last: list[tuple[str, dict]] = []
+    for name, outcome in reversed(outcomes):
+        if not outcome.get("for_ai"):
+            break
+        last.insert(0, (name, outcome))
+    if not last:
+        return None
+    if last[-1][0] != "search_messages":
+        last = [(n, o) for n, o in last if n != "search_messages"]
+    return Answer(render("chat/answer.md", answer="\n\n".join(o["display"] for _, o in last)),
+                  [], "\n".join(o["for_ai"]["note"] for _, o in last))
+
+
+def _shown_or(outcomes: list[tuple[str, dict]], cards: list, otherwise: str) -> Answer:
+    """The AI stopped after a tool already found something: show that rather than only an error."""
+    shown = _shown_directly(outcomes)
+    return Answer(shown.markdown, cards, shown.ai_text) if shown else Answer(otherwise, cards)
+
+
 def reply(text: str) -> tuple[str, list]:
-    """Compute the assistant's reply to A's message. Returns (markdown, cards). Never raises.
+    """answer() as (markdown, cards)."""
+    out = answer(text)
+    return out.markdown, out.cards
+
+
+def answer(text: str) -> Answer:
+    """Compute the assistant's reply to A's message. Never raises.
 
     Expects A's turn to already be stored in chat_messages (it's the last turn of the history).
     """
     text = text.strip()
     if text.startswith("/"):
-        return _slash(text)
+        return Answer(*_slash(text))
     if not llm.is_configured():
-        return render("chat/llm_unavailable.md", reason="no OpenAI API key is set up"), []
+        return Answer(render("chat/llm_unavailable.md", reason="no OpenAI API key is set up"), [])
 
     messages = _history()
     if not messages or messages[-1] != {"role": "user", "content": text}:
         messages.append({"role": "user", "content": text})
     cards: list = []
+    outcomes: list[tuple[str, dict]] = []
     specs = tools.openai_specs()
     topic_id = db.current_topic_id()
     try:
@@ -191,26 +232,30 @@ def reply(text: str) -> tuple[str, list]:
             for _ in range(config.AGENT_MAX_STEPS):
                 step = llm.chat(system, messages, specs)
                 if not step["tool_calls"]:
-                    answer = (step["text"] or "").strip()
-                    if not answer:
+                    written = (step["text"] or "").strip()
+                    shown = _shown_directly(outcomes)
+                    if not written and not shown:
                         break
                     topics.counted(topic_id)
-                    if answer.strip(" .") == "OFF_TOPIC":
-                        return render("chat/off_topic.md"), cards
-                    return render("chat/answer.md", answer=answer), cards
+                    if shown:
+                        return Answer(shown.markdown, cards, shown.ai_text)
+                    if written.strip(" .") == "OFF_TOPIC":
+                        return Answer(render("chat/off_topic.md"), cards)
+                    return Answer(render("chat/answer.md", answer=written), cards)
                 messages.append(step["message"])
                 for call in step["tool_calls"]:
                     log(f"[agent] tool {call['name']}({json.dumps(call['args'], ensure_ascii=False)[:200]})")
                     outcome = tools.call(call["name"], call["args"])
+                    outcomes.append((call["name"], outcome))
                     cards.extend(outcome.get("cards") or [])
                     messages.append(_tool_message(call["id"], outcome))
-        return render("chat/not_understood.md"), cards
+        return _shown_or(outcomes, cards, render("chat/not_understood.md"))
     except llm.LimitReached as exc:
-        return render("chat/ai_limit.md", reason=str(exc), usage=llm.usage()), cards
+        return Answer(render("chat/ai_limit.md", reason=str(exc), usage=llm.usage()), cards)
     except llm.LLMUnavailable as exc:
         log(f"[agent] LLM unavailable: {exc}")
-        return render("chat/llm_unavailable.md", reason=str(exc)), cards
+        return _shown_or(outcomes, cards, render("chat/llm_unavailable.md", reason=str(exc)))
     except Exception as exc:
         log(f"[error] agent failed: {exc!r}")
-        return render("chat/error.md", message=f"Something went wrong: {exc}"), cards
+        return Answer(render("chat/error.md", message=f"Something went wrong: {exc}"), cards)
 

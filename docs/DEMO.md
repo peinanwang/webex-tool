@@ -13,7 +13,7 @@ Each step names its use case ([USE_CASES.md](USE_CASES.md)) and what the AI sees
 | # | Use case | Do | Say |
 |---|---|---|---|
 | 1 | 1 Catch up 🔴 | Chat: `what happened in the last 3 hours?` | "One question instead of scrolling five spaces. The last line says exactly what went to the AI." |
-| 2 | 3 Find 🟡 | Chat: `who talked about the tax app progress?` | "The AI only picked the words, in English and Chinese. The search ran on my laptop: nothing was sent." |
+| 2 | 3 Find 🟡 | Chat: `who talked about the tax app progress?` | "The AI only picked the words. The search ran on my laptop: no message was sent to the AI." |
 | 3 | 4 Answer 🔴 | Chat: `so what's the status of the release?` | "Now I asked for an answer, so only those messages went to the AI, with emails and numbers hidden." |
 | 4 | 5 History 🟢 | Chat: `what did the Tax App space discuss two weeks ago?` | "The app only started three days ago. It fetched the rest from Webex, and keeps it one day." |
 | 5 | 10 Waiting on me 🟢 | Chat: `/pending` | "Who's still waiting for me. No AI." |

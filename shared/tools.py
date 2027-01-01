@@ -88,8 +88,16 @@ def openai_specs() -> list[dict]:
             for t in TOOLS.values()]
 
 
-def result(display: str, data=None, cards: list | None = None) -> dict:
-    return {"data": data, "display": display, "cards": cards or []}
+def result(display: str, data=None, cards: list | None = None, for_ai: dict | None = None) -> dict:
+    """for_ai: set it when `display` / `data` contain message text. The model then gets only `for_ai`, never
+    the text, and the app shows `display` to the user itself (D-28). for_ai["note"] is also what the chat
+    history keeps of this reply for later AI questions."""
+    return {"data": data, "display": display, "cards": cards or [], "for_ai": for_ai}
+
+
+def _shown(note: str, rows: list[dict] | None = None) -> dict:
+    """for_ai for a list of messages: what was shown, without any text. Ids let mark_message work."""
+    return {"shown_to_user": True, "note": note, "message_ids": [r["id"] for r in (rows or [])[:5]]}
 
 
 # --- views (plain dicts for templates, the UI, and the model) ---
@@ -278,7 +286,10 @@ def search_messages(words: str = "", sender: str = "", space: str = "", hours: f
     data = {"period": out["period"], "count": len(messages), "total": out["found"]["total"],
             "terms": out["found"]["terms"], "messages": messages, "fetched": out["fetched"],
             "filters": {k: v for k, v in (("sender", sender), ("space", space)) if v}}
-    return result(render("chat/messages_list.md", **data), data, [message_card(r) for r in rows[:5]])
+    looked_for = "; ".join(f"{k}: {v}" for k, v in (("words", words), ("sender", sender), ("space", space)) if v)
+    note = f"Showed the user {len(messages)} of {data['total']} matching messages ({looked_for or 'any message'}; {out['period']})."
+    return result(render("chat/messages_list.md", **data), data, [message_card(r) for r in rows[:5]],
+                  for_ai=_shown(note, rows))
 
 
 @tool
@@ -308,7 +319,8 @@ def answer_from_messages(question: str, words: str = "", sender: str = "", space
     ordered = list(reversed(rows))
     data["answer"] = reply.get("answer", "")
     data["cited"] = [message_view(ordered[i - 1]) for i in reply.get("cited", []) if 1 <= i <= len(ordered)][:8]
-    return result(render("chat/search_answer.md", **data), data)
+    # The display quotes the cited messages unredacted, so the model only gets back the answer it wrote.
+    return result(render("chat/search_answer.md", **data), data, for_ai=_shown(data["answer"]))
 
 
 @tool
@@ -334,7 +346,8 @@ def mark_message(message_id: str, label: Literal["correct", "should_be_high", "s
     from shared import events
     view = message_view(row)
     events.publish("message_updated", view)
-    return result(render("chat/feedback_saved.md", message=view), view, [message_card(row)])
+    return result(render("chat/feedback_saved.md", message=view), view, [message_card(row)],
+                  for_ai=_shown(f"Saved the user's verdict ({label}) on that message."))
 
 
 @tool
@@ -345,7 +358,8 @@ def pending_replies(days: int = 7) -> dict:
     start = datetime.now().astimezone() - timedelta(days=max(1, min(days, 30)))
     rows = db.pending_replies(to_webex_utc(start))
     data = {"days": days, "count": len(rows), "messages": [message_view(r) for r in rows]}
-    return result(render("chat/pending_replies.md", **data), data, [message_card(r) for r in rows[:5]])
+    return result(render("chat/pending_replies.md", **data), data, [message_card(r) for r in rows[:5]],
+                  for_ai=_shown(f"Showed the user {len(rows)} messages waiting for an answer (last {days} days).", rows))
 
 
 # === Privacy (what may be sent to the AI, D-23) ===

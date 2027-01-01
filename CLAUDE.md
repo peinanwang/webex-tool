@@ -100,7 +100,7 @@ Spaces: A↔B, A↔C, group A+B+C, and A's private "Webex Assistant" space.
 
 - Secrets only in `.env` (gitignored); `.env.example` committed.
 - **No user-facing text in Python or React code.** Notifications, chat replies, summaries, emails, and LLM prompts come from `templates/` (UI labels from `ui/src/copy.ts`). Every template has a header comment listing its placeholders and an entry in `templates/samples.yaml`; `pytest` renders all of them.
-- Every tool lives in `shared/tools.py` and returns `{"data": ..., "display": <rendered template>}`. The agent and the UI API call these same functions — never duplicate tool logic.
+- Every tool lives in `shared/tools.py` and returns `{"data": ..., "display": <rendered template>}`. If either contains message text, also pass `for_ai` (a note without the text): that is all the model gets (D-28). The agent and the UI API call these same functions — never duplicate tool logic.
 - Deterministic paths first: slash commands and rules must work with no LLM available.
 - **Label use cases.** Every user-facing feature belongs to a use case in `docs/USE_CASES.md` (with its 🟢/🟡/🔴 mark, sandbox steps, and covering test); tests say in their docstring which use case they demonstrate.
 - Weak-model friendly: use Chat Completions + `tools` (no newer OpenAI-only APIs), get structured output via a forced tool call (`llm.extract`), keep tool descriptions short with an example, and no parallel tool calls.

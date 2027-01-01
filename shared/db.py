@@ -93,7 +93,8 @@ CREATE TABLE IF NOT EXISTS chat_messages (
     webex_message_id TEXT,
     cards_json       TEXT,                  -- structured tool results the UI renders as cards
     created_at       TEXT NOT NULL,
-    topic_id         INTEGER                -- chat topic (D-23): what the AI remembers, the sidebar groups
+    topic_id         INTEGER,               -- chat topic (D-23): what the AI remembers, the sidebar groups
+    ai_text          TEXT                   -- what later AI questions see instead of text; NULL = text (D-28)
 );
 
 -- Chat topics: a "New chat", or a new one after TOPIC_MAX_TURNS follow-ups / TOPIC_MAX_MINUTES.
@@ -190,6 +191,7 @@ ADDED_COLUMNS = [
     ("auto_replies", "until", "TEXT NOT NULL DEFAULT ''"),
     ("summaries", "filters", "TEXT NOT NULL DEFAULT ''"),
     ("chat_messages", "topic_id", "INTEGER"),
+    ("chat_messages", "ai_text", "TEXT"),
 ]
 
 
@@ -653,13 +655,13 @@ def _chat_view(row: sqlite3.Row) -> dict:
 
 
 def add_chat(role: str, text: str, source: str, webex_message_id: str | None = None,
-             cards: list | None = None) -> dict:
+             cards: list | None = None, ai_text: str | None = None) -> dict:
     with connect() as conn:
         cur = conn.execute(
-            "INSERT INTO chat_messages (role, text, source, webex_message_id, cards_json, created_at, topic_id) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO chat_messages (role, text, source, webex_message_id, cards_json, created_at, topic_id, ai_text) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (role, text, source, webex_message_id, json.dumps(cards or [], default=str), now_webex_utc(),
-             current_topic_id()))
+             current_topic_id(), ai_text))
         return _chat_view(conn.execute("SELECT * FROM chat_messages WHERE id = ?", (cur.lastrowid,)).fetchone())
 
 

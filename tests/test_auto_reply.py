@@ -40,6 +40,7 @@ def sent(pipe, monkeypatch):
     posts = []
     monkeypatch.setattr(auto_reply.wx, "user_send", lambda md, room: posts.append((room, md)) or {"id": f"w{len(posts)}"})
     monkeypatch.setattr(auto_reply.assistant_space, "post", lambda md, role="assistant", **k: posts.append(("assistant", md)))
+    monkeypatch.setattr(auto_reply, "now_webex_utc", lambda: "2026-10-26T10:01:00.000Z")  # a minute after _webex_msg
     return posts
 
 
@@ -104,3 +105,11 @@ def test_add_auto_reply_validation(tmp_db):
     with pytest.raises(ValueError):
         db.add_auto_reply("hi", "sender", "Bob")  # needs an email
     assert db.add_auto_reply("hi", "direct_or_mention", "ignored")["value"] == ""
+
+
+def test_catching_up_does_not_answer_old_messages(sent, monkeypatch):
+    """UC-9: the laptop was off for hours; the message is stored but gets no late auto-reply."""
+    monkeypatch.setattr(auto_reply, "now_webex_utc", lambda: "2026-10-26T18:00:00.000Z")
+    db.add_auto_reply("Busy")
+    pipeline.process_message("m1", _webex_msg("m1", "C", "c@x.com"))
+    assert sent == [] and db.message_exists("m1")

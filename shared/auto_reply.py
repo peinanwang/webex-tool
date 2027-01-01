@@ -9,6 +9,7 @@ Guards (an auto-reply that misfires is visible to other people, so be strict):
 - Never answer a message that itself starts with "🤖": that's another app's auto-reply or assistant
   post. Without this, two people who both use the app would answer each other forever.
 - Cooldown: at most one auto-reply per person per space every AUTO_REPLY_COOLDOWN_HOURS.
+- Only recent messages (MAX_AGE_MINUTES): after the laptop was off, catching up must not answer old ones.
 - An auto-reply with an end time (`until`, e.g. "visiting a client until 18:00") stops by itself (D-22).
 - The reply never quotes the incoming message.
 No AI is involved: matching reuses the keyword rules' logic (shared/rules.py).
@@ -24,6 +25,7 @@ from shared.templates import render
 from shared.timeutil import now_webex_utc, parse_webex, to_webex_utc
 
 MARKER = "🤖"
+MAX_AGE_MINUTES = 10
 
 
 def matches(auto_reply: dict, row: dict) -> bool:
@@ -54,6 +56,10 @@ def pick(row: dict, auto_replies: list[dict], now_utc: str) -> dict | None:
     return None
 
 
+def _too_old(row: dict) -> bool:
+    return parse_webex(now_webex_utc()) - parse_webex(row["created"]) > timedelta(minutes=MAX_AGE_MINUTES)
+
+
 def _in_cooldown(row: dict) -> bool:
     last = db.last_auto_reply_at(row["room_id"], row.get("person_email") or "")
     if not last:
@@ -67,7 +73,7 @@ def maybe_reply(row: dict) -> dict | None:
     Never raises: a failed auto-reply must not stop the message from being processed."""
     try:
         ar = pick(row, db.list_auto_replies(enabled_only=True), now_webex_utc())
-        if not ar or row.get("room_id") == assistant_space.room_id() or _in_cooldown(row):
+        if not ar or row.get("room_id") == assistant_space.room_id() or _too_old(row) or _in_cooldown(row):
             return None
         sender = row.get("person_name") or row.get("person_email") or ""
         text = render("notify/auto_reply.md", reply=ar["reply"], sender=sender,

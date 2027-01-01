@@ -58,12 +58,13 @@ def as_space_message(markdown: str, role: str) -> str:
                   assistant_name=config.ASSISTANT_NAME)
 
 
-def post(markdown: str, role: str = "assistant", cards: list | None = None, source: str = "system") -> dict:
+def post(markdown: str, role: str = "assistant", cards: list | None = None, source: str = "system",
+         ai_text: str | None = None) -> dict:
     """Post from the assistant into the Webex Assistant space and the UI thread. Returns the chat row.
 
     If Webex is unreachable, the turn is still stored (the UI shows it) and the error is logged.
     """
-    row = db.add_chat(role, markdown, source, cards=cards)
+    row = db.add_chat(role, markdown, source, cards=cards, ai_text=ai_text)
     target = room_id()
     if target:
         try:

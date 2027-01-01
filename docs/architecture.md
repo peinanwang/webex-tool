@@ -74,7 +74,7 @@ flowchart LR
 | Piece | Code | Job |
 |---|---|---|
 | Entry point | `listener/main.py`, `listener/__main__.py` | Start-up: login check, find the assistant space (if `ASSISTANT_SPACE=on`; posts "online"/"offline"), start poller/webhook, scheduler, API; the `desktop_only` middleware (token lock) |
-| Poller | `listener/poller.py` | `GET /v1/rooms?sortBy=lastactivity`, then `GET /v1/messages?roomId=` for rooms active since their cursor. Per-room cursor in `kv`, dedupe by id, first run starts at "now" (no history backfill). Honors `Retry-After` on HTTP 429 |
+| Poller | `listener/poller.py` | `GET /v1/rooms?sortBy=lastactivity`, then `GET /v1/messages?roomId=` for rooms active since their cursor. Per-room cursor in `kv`, dedupe by id, first run starts at "now" (no history backfill). Pages back until it reaches the cursor; a failed message is retried, then skipped after 5 attempts (D-29). Honors `Retry-After` on HTTP 429 |
 | Webhook (home only) | `listener/webhook.py` | Verifies `X-Spark-Signature` (HMAC-SHA1 with the webhook secret); re-registers on start because free ngrok URLs change |
 | Pipeline | `listener/pipeline.py` → `process_message()`, `store_fetched()` | The one path every live message takes (see §5); `store_fetched` stores an older message fetched on demand (rules set its category; never notifies or auto-replies) |
 | Assistant bridge | `listener/assistant.py` | A's message in the assistant space → chat topic check → agent reply (in a background thread) → posted back; questions sent while the app was off get a "late answer" note |
@@ -85,7 +85,7 @@ flowchart LR
 | Chat topics | `shared/topics.py` | Which turns the AI remembers: the current topic; a new one after `TOPIC_MAX_TURNS` follow-ups, `TOPIC_MAX_MINUTES`, or `/new` |
 | AI triage | `shared/triage_ai.py` | For messages no rule matched; prompt `templates/prompts/triage.md`; returns `None` on LLM failure so triage never blocks |
 | Notifier | `shared/notifier.py`, `shared/desktop_notify.py` | `NOTIFY_CHANNELS`: `desktop` (`osascript` on macOS — text passed as arguments, never pasted into the script; `win11toast` on Windows; `electron` = an SSE event for the desktop app) and `assistant_space` (post as A, if the space is on) |
-| Agent | `shared/agent.py` | Slash commands first (no LLM), else the tool-calling loop with the current topic's turns; `OFF_TOPIC` answers become a fixed reply |
+| Agent | `shared/agent.py` | Slash commands first (no LLM), else the tool-calling loop with the current topic's turns; results with message text send the model only `for_ai`, and the app shows `display` itself (D-28); `OFF_TOPIC` answers become a fixed reply |
 | LLM adapter | `shared/llm.py` | The only file importing `openai`. `chat()` (with tools, no parallel tool calls) and `extract()` (structured output via a forced tool call). Usage caps: `request()` counts one user request however many calls it makes; `LimitReached` when `AI_MAX_PER_HOUR` / `AI_MAX_PER_DAY` is used up (counters in `kv ai_calls:<hour>` / `<day>`); live triage runs `uncounted()` |
 | Tools | `shared/tools.py` | The single registry (see §7) |
 | Summaries | `shared/summary.py` | Any period, optional person / space filter. Excluded spaces left out, at most `AI_MAX_MESSAGES` newest, text redacted; LLM writes JSON (`templates/prompts/summarize.md`), `templates/summary/summary.md` renders it with the filters and the sources line |

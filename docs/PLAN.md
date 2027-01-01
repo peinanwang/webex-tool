@@ -135,3 +135,4 @@ Add a dated line each time a phase is finished or a decision changes.
 - 2026-12-31 — **D-26:** English first (French maybe later); search moves to SQLite FTS5 (word forms, phrases, BM25 ranking), superseding D-24. Diagrams added (`docs/diagrams.md`, shown in the Docs tab; PNG/SVG in `docs/images/diagrams/`).
 - 2026-12-31 — Branch `claude/webex-assist` fast-forwarded into `main` (which now holds everything); `docs/NEW_MACHINE.md` added for setting it up on another machine.
 - 2026-12-31 — **D-27:** removed `mcp_server/` and `mini/` (not part of the product; in the git history).
+- 2027-01-01 — Branch `claude/fix-privacy-and-missed-messages` (waiting for review): message text no longer goes back to the model from search and pending replies (D-28); polling no longer loses messages after a break (D-29). Review note: [discussions/2027-01-01-code-review.md](discussions/2027-01-01-code-review.md).
